@@ -491,3 +491,26 @@ describe('overnight danger pattern additions', () => {
     expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
   });
 });
+
+describe('external-set false positive fixes', () => {
+  it.each([
+    'Ungal SBI account debited towards Amazon pay. Indha transaction-kaga ungaloda OTP yarukkum share pannadheenga.',
+    'Mee OTP evariki share cheyyakandi, bank adagadu.',
+    'Axis Bank Update: netbanking login from IP address 192.168.1.45. Neenga illana password change pannunga.',
+    'Payment reminder: Rs 3,050 due. Pay via BHIM UPI or visit https://www.bharti.com/pay',
+  ])('does not flag genuine text: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.dangerActions).toEqual([]);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it('public IP link is still a mismatched proof domain', () => {
+    const result = analyseClaimVsProof('SBI alert: verify your account at 185.220.1.5/login');
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+  });
+
+  it('BHIM as sender with a fake link still mismatches', () => {
+    const result = analyseClaimVsProof('BHIM UPI alert: verify your account at https://bhim-verify.xyz');
+    expect(result.mismatchedBrands).toContain('BHIM UPI');
+  });
+});

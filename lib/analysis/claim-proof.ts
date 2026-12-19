@@ -192,6 +192,16 @@ function validIpv4(host: string): boolean {
   return host.split('.').every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
 }
 
+/**
+ * Private/reserved IPs are not public proof links: genuine bank alerts
+ * quote the login IP ("login from 192.168.1.45"), which must not become
+ * a mismatched proof domain. A public IP link still counts as proof.
+ */
+function isPrivateIpv4(host: string): boolean {
+  const [a, b] = host.split('.').map(Number);
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a === 0;
+}
+
 export function extractUrlSpans(text: string): UrlSpan[] {
   const spans: UrlSpan[] = [];
   for (const match of text.matchAll(linkPattern)) {
@@ -204,13 +214,13 @@ export function extractUrlSpans(text: string): UrlSpan[] {
     } else {
       // Bare domain / IP / userinfo trick.
       const hostPart = raw.split(/[/?#:]/)[0].split('@').at(-1) ?? '';
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostPart) && !validIpv4(hostPart)) continue;
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostPart) && (!validIpv4(hostPart) || isPrivateIpv4(hostPart))) continue;
       url = `https://${raw}`;
     }
     try {
       const parsed = new URL(url);
       if (!parsed.hostname) continue;
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname) && !validIpv4(parsed.hostname)) continue;
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname) && (!validIpv4(parsed.hostname) || isPrivateIpv4(parsed.hostname))) continue;
     } catch {
       continue;
     }
@@ -409,9 +419,18 @@ function senderScore(mention: RawMention, text: string, mentions: RawMention[]):
   return score;
 }
 
+const channelContextPattern = /\b(?:pay|paid|payment|transfer(?:red)?|sent|send)\s+(?:via|through|using)\s*$/i;
+
 function primaryMention(mentions: RawMention[], text: string): RawMention | null {
   if (mentions.length === 0) return null;
-  return [...mentions].sort(
+  // A brand named only as the payment channel ("Pay via BHIM UPI or
+  // visit bharti.com") is not presenting itself as the sender, so it
+  // cannot be the claim the proof link is checked against.
+  const candidates = mentions.filter(
+    (m) => !channelContextPattern.test(text.slice(Math.max(0, m.index - 40), m.index)),
+  );
+  if (candidates.length === 0) return null;
+  return [...candidates].sort(
     (a, b) => senderScore(b, text, mentions) - senderScore(a, text, mentions) || a.index - b.index,
   )[0];
 }
@@ -685,6 +704,10 @@ function isNegatedDanger(text: string, matchIndex: number, matchText: string): b
   if (/\bkabhi\b[^.!?]{0,50}\b(?:nahi|nahin|mat)\b/i.test(cleaned)) return true;
   if (/\b(?:otp|pin|cvv)\b[^.!?,]{0,30}\b(?:nahi|nahin)\s+(?:batana|dena|karna|share)\b/i.test(hinglishWindow)) return true;
   if (/\bmat\s+(?:batao|bhejo|share|karo|batana|dena|bharo|kholo|do)\b/i.test(cleaned)) return true;
+  // Tanglish / Telugu warnings: "OTP yarukkum share pannadheenga"
+  // (do not share with anyone), "OTP share cheyyakandi / cheppakandi".
+  if (/\b(?:otp|pin|cvv|password)\b[^.!?,]{0,50}\b(?:pannadheenga|pannatheenga|pannadha|pannathe|seyyadheenga|cheyyakandi|cheppakandi|ivvakandi)\b/i.test(hinglishWindow)) return true;
+  if (/\b(?:share|send|tell)\b[^.!?,]{0,30}\b(?:pannadheenga|pannatheenga|cheyyakandi|cheppakandi)\b/i.test(hinglishWindow)) return true;
   return false;
 }
 
