@@ -157,3 +157,27 @@ describe('scoring false positives', () => {
     expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
   });
 });
+
+describe('analyst target-price news vs unregistered tips (overnight loop hour 5)', () => {
+  const scoreOf = (text: string) => calculateScoreAndViolations(text, extractClaimsLocally(text));
+
+  it('does not flag analyst/brokerage target-price news reporting', () => {
+    for (const text of [
+      'Analysts set Nifty target price at 26,500 for December, citing earnings growth. Market risk applies.',
+      'Brokerage raises target price on the stock after Q2 results, says buy rating maintained.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.breakdown.find((b) => b.category === 'Regulatory Licensing & Registration')?.status).toBe('pass');
+      expect(result.score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('still flags a tipster quoting analysts to solicit', () => {
+    for (const text of [
+      'Analysts say buy this stock, target price 500. Join my group for daily tips, send joining fee to my UPI ID.',
+      'Brokerage target price tips daily. Subscribe now and pay to my personal UPI.',
+    ]) {
+      expect(scoreOf(text).score.breakdown.find((b) => b.category === 'Regulatory Licensing & Registration')?.status).toBe('fail');
+    }
+  });
+});
