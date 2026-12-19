@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     }
 
     const report = assembleReport(text, {
+      inputMode: mode,
       claims,
       sourceUrl,
       finalUrl,

@@ -91,6 +91,7 @@ export function assembleReport(
     sourceUrl?: string;
     finalUrl?: string;
     redirectChain?: string[];
+    inputMode?: 'text' | 'url' | 'image';
     verifiedResults?: {
       score?: ReportScore;
       legalViolations?: LegalViolation[];
@@ -99,7 +100,7 @@ export function assembleReport(
   }
 ): Report {
   const claims = claimSchema.parse(options.claims ?? extractClaimsLocally(text));
-  const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain });
+  const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain, source: options.inputMode === 'image' ? 'photo' : options.inputMode });
   const indicators = [...claimProofIndicators(text, claimProof), ...detectFlags(text)].filter(
     (item, index, all) => all.findIndex((other) => other.title === item.title && other.excerpt === item.excerpt) === index,
   );
@@ -172,7 +173,7 @@ export function assembleReport(
     evidence: {
       supported: [],
       unverified: claims.investmentClaims.map((claim) => unverified(claim)).slice(0, 8),
-      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`Message claims ${name}, but link proof domain (${claimProof.finalDomain ?? claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.finalDomain ?? claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
     },
     checklist,
     claimProof,
