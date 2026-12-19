@@ -3,6 +3,9 @@ import { claimSchema, type Claims, type ReportScore, type LegalViolation, type K
 import { formatKnowledgeBaseForAI, queryKnowledgeBase } from '@/lib/knowledge-base';
 import { calculateScoreAndViolations } from '@/lib/analysis/scoring';
 
+/** Flash-Lite: the high-quota free-tier model (about 500 requests/day on the free tier; exact limits are per Google project). Override with GEMINI_MODEL. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+
 const geminiResponseSchema = z.object({
   candidates: z
     .array(
@@ -18,7 +21,7 @@ const geminiResponseSchema = z.object({
 export async function askGemini(contents: unknown[], systemPrompt?: string): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('Gemini API key is not configured.');
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
 
   const body: Record<string, unknown> = {
     contents,
