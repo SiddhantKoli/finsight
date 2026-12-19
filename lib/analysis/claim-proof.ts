@@ -130,7 +130,16 @@ export function analyseClaimVsProof(
 
   const dangerActions = dangerRules.flatMap((rule) => {
     const match = text.match(rule.pattern);
-    return match ? [{ action: rule.action, why: rule.why, excerpt: match[0].slice(0, 160) }] : [];
+    if (!match || match.index === undefined) return [];
+    // Hard negative: a genuine warning ("never share your OTP",
+    // "OTP is 123456, do not share it") mentions the danger action to
+    // forbid it. A negation just before, or inside, the matched phrase
+    // means this is a warning, not an instruction to do it.
+    const before = text.slice(Math.max(0, match.index - 24), match.index);
+    const negated =
+      /\b(?:never|do not|don't|dont|not to)\b[^.!?]*$/i.test(before) ||
+      /\b(?:never|do not|don't|dont)\b/i.test(match[0]);
+    return negated ? [] : [{ action: rule.action, why: rule.why, excerpt: match[0].slice(0, 160) }];
   });
 
   const hardDanger = dangerActions.length > 0;
