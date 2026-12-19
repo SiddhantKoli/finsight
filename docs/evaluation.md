@@ -5,8 +5,8 @@ run with `npx vitest run lib/analysis/evaluation.test.ts`.
 
 ## Setup
 
-96 hand-written synthetic messages: 48 scams modelled on common Indian
-WhatsApp/SMS patterns and 48 safe hard negatives (genuine-style bank and
+112 hand-written synthetic messages: 56 scams modelled on common Indian
+WhatsApp/SMS patterns and 56 safe hard negatives (genuine-style bank and
 government messages, "never share your OTP" warnings, official-domain
 links, money-received notices). No real user messages are included.
 
@@ -27,11 +27,11 @@ evaluation; no live Gemini calls were made for these numbers.
 
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| message-only | 34 | 0 | 48 | 14 | 85.4% | 100.0% | 70.8% | 82.9% |
-| link-only | 26 | 0 | 48 | 22 | 77.1% | 100.0% | 54.2% | 70.3% |
-| claim-vs-proof | 46 | 0 | 48 | 2 | 97.9% | 100.0% | 95.8% | 97.9% |
+| message-only | 39 | 0 | 56 | 17 | 84.8% | 100.0% | 69.6% | 82.1% |
+| link-only | 32 | 0 | 56 | 24 | 78.6% | 100.0% | 57.1% | 72.7% |
+| claim-vs-proof | 54 | 0 | 56 | 2 | 98.2% | 100.0% | 96.4% | 98.2% |
 
-Combining both signals raises recall from 70.8% to 95.8% because
+Combining both signals raises recall from 69.6% to 96.4% because
 mismatch-only scams (fake domain, no danger request) and danger-only
 scams (OTP/UPI/APK request, no claimed brand) are each invisible to
 one of the single-signal modes.
@@ -178,7 +178,7 @@ labelled safe in the dataset.
 
 ## Limits
 
-The 96-message set is small and written by the same author as the
+The 112-message set is small and written by the same author as the
 rules, so those numbers are an internal sanity check, not field
 accuracy. The external real sets fix the size problem but mask URLs,
 skew global, and their safe messages are mostly personal texts, not
@@ -327,3 +327,37 @@ false-alarming genuine messages at Moderate Risk (25-40/100):
   `gemini-flash-lite-latest` helper model, so live Gemini testing
   stopped for the hour rather than retrying into the quota.
   Cumulative overnight Gemini requests: 26 of the 350 cap.
+
+## Overnight loop, fifth hour (20 December 2026, ~04:31 IST)
+
+Precision probe of 39 new messages (31 genuine hard negatives, 8 scam
+guardrails) found 10 false alarms, all fixed with guardrails:
+
+- **News-article links:** a story *about* a brand linking to a known
+  news/video outlet ("SBI share price rises after Q2 results, read at
+  moneycontrol.com", RBI repo-rate news on livemint.com, a Netflix
+  trailer on youtube.com) is no longer a sender mismatch. Narrow:
+  known news/video domain, news framing in the text, and any action
+  framing (blocked / verify / share OTP / claim / payment failed)
+  cancels it; a news-framed link to an unknown domain still
+  mismatches.
+- **Ride / home-service start codes:** a code supplied in the message
+  for the driver/technician/professional to start the ride or service
+  ("Share OTP 4829 with the driver to start your ride") is the genuine
+  handover pattern, like delivery OTP. No supplied code, an
+  officer/agent recipient, or a mismatched link still flags.
+- **Analyst target-price news:** analyst/brokerage target-price
+  reporting ("analysts set Nifty target price at 26,500", "brokerage
+  raises target price, buy rating maintained") no longer scores as
+  unregistered advice in the wording scorer; solicitation (join /
+  subscribe / pay / tips) cancels the courtesy.
+- Probe after fixes: **0 false positives, 0 false negatives** on the
+  39 messages. Internal set grown 96 → 112 messages (56/56):
+  claim-vs-proof 98.2% accuracy, **100.0% precision, 0 false
+  positives**, 96.4% recall (table at top).
+- **Live Gemini:** one batched request with 20 of the hardest probe
+  cases (news links, ride codes, analyst news vs their scam twins):
+  10 TP / 0 FP / 10 TN / 0 FN — 100% precision and recall. The
+  previous hour's HTTP 429 did not recur. Cumulative overnight Gemini
+  requests: **27 of the 350 cap**. Same caveats as before: synthetic,
+  author-written, batched classification.
