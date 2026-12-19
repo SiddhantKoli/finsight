@@ -104,4 +104,27 @@ describe('scoring false positives', () => {
       expect(scoreOf(text).score.breakdown.find((b) => b.category === 'Payment Channel & Fund Routing')?.status).toBe('fail');
     }
   });
+
+  it('does not flag forex news or an RBI forex warning', () => {
+    for (const text of [
+      'India forex reserves rose to $650 billion this week, RBI data showed. Currency trading was range-bound.',
+      'RBI caution: binary options and forex trading on unauthorised platforms like Quotex and OctaFX is illegal. Avoid them.',
+      'Your FD maturity amount with assured returns of 7.5% will be credited tomorrow.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.riskScore).toBeLessThan(20);
+      expect(result.legalViolations).toEqual([]);
+    }
+  });
+
+  it('still flags forex and binary-options promotion', () => {
+    for (const text of [
+      'Trade forex with Quotex, deposit now and earn daily profit. Join before midnight, limited slots!',
+      'Binary options strategy: double your money in a week, act now, use my code VIP50.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.breakdown.find((b) => b.category === 'FEMA & Authorized Platforms')?.deduction).toBe(30);
+      expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+    }
+  });
 });

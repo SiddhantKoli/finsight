@@ -163,7 +163,18 @@ export function calculateScoreAndViolations(
   }
 
   // 4. Forex / Binary Option / Illegal Trading Platforms Check
-  const hasForex = /\b(?:forex|binary options?|currency trading|fx broker|octafx|olymptrade|quotex|binomo)\b/i.test(textLower);
+  // Precision: mentioning forex is not promoting it. News ("forex
+  // reserves rose") and warnings ("RBI caution: binary options on
+  // Quotex is illegal, avoid") must not score; promotion framing
+  // (trade/deposit/earn/join/strategy/platform pitch) must.
+  const forexMention = /\b(?:forex|binary options?|currency trading|fx broker|octafx|olymptrade|quotex|binomo)\b/i.test(textLower);
+  const forexWarningOrNews =
+    /\b(?:reserves?|caution|warn(?:s|ing|ed)?|illegal|unauthori[sz]ed|avoid|alert list|not authori[sz]ed|prohibited|banned)\b/i.test(textLower) &&
+    !/\b(?:deposit|join now|sign ?up|earn|double|guaranteed|my code|referral)\b/i.test(textLower);
+  const forexPromotion =
+    /\b(?:trade|trading|deposit|earn|profit|strategy|broker|platform|join|sign ?up|invest|signals?)\b[^.!?]{0,60}\b(?:forex|binary|quotex|octafx|olymptrade|binomo)\b/i.test(textLower) ||
+    /\b(?:forex|binary options?|quotex|octafx|olymptrade|binomo)\b[^.!?]{0,60}\b(?:trade|trading|deposit|earn|profit|strategy|join|sign ?up|invest|signals?|returns?)\b/i.test(textLower);
+  const hasForex = forexMention && forexPromotion && !forexWarningOrNews;
   if (hasForex) {
     totalRisk += 30;
     breakdown.push({
@@ -233,7 +244,11 @@ export function calculateScoreAndViolations(
 
   // 7. Missing Risk Disclosures
   const hasRiskWord = /\b(?:risk|loss|can lose|market risk|may fall|disclosure|disclaimer)\b/i.test(textLower);
-  if (effectiveClaims.investmentClaims.length > 0 && !hasRiskWord) {
+  // A missing-disclosure warning only makes sense on promotional
+  // investment content, not on news or a maturity credit that merely
+  // mentions returns/trading.
+  const promotionalInvestment = hasGuaranteed || hasForex || (hasInvestmentAdvice && !hasRegistration);
+  if (promotionalInvestment && effectiveClaims.investmentClaims.length > 0 && !hasRiskWord) {
     totalRisk += 10;
     breakdown.push({
       category: 'Statutory Risk Disclosures',
