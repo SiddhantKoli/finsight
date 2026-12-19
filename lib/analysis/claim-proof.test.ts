@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseClaimVsProof, extractUrls, registrableDomain } from './claim-proof';
+import { analyseClaimVsProof, extractUrls, officialRegistry, registrableDomain } from './claim-proof';
 
 describe('claim vs proof', () => {
   it('flags an SBI claim whose link goes to a random domain', () => {
@@ -370,5 +370,44 @@ describe('danger pattern expansions', () => {
   });
   it('genuine enter-OTP-in-app still softened', () => {
     expect(analyseClaimVsProof('Open your banking app and enter the OTP shown there to confirm this payment.').dangerActions).toEqual([]);
+  });
+});
+
+describe('registry integrity', () => {
+  it('no alias belongs to two different brands and no domain is shared', () => {
+    const aliasOwner = new Map<string, string>();
+    const domainOwner = new Map<string, string>();
+    for (const brand of officialRegistry) {
+      for (const alias of brand.aliases) {
+        const key = alias.toLowerCase();
+        const owner = aliasOwner.get(key);
+        expect(owner === undefined || owner === brand.name, `alias "${alias}" claimed by ${owner} and ${brand.name}`).toBe(true);
+        aliasOwner.set(key, brand.name);
+      }
+      for (const domain of brand.domains) {
+        const owner = domainOwner.get(domain);
+        expect(owner === undefined || owner === brand.name, `domain "${domain}" claimed by ${owner} and ${brand.name}`).toBe(true);
+        domainOwner.set(domain, brand.name);
+      }
+    }
+  });
+
+  it.each([
+    ['ECI: voter ID update details at https://eci.gov.in/update', 'Election Commission of India (ECI)'],
+    ['NSE: demat verification notice at https://nseindia.com', 'NSE'],
+    ['DTDC: parcel tracking update at https://dtdc.in/track', 'DTDC'],
+    ['BSNL: broadband bill generated, view at https://bsnl.co.in', 'BSNL'],
+    ['UMANG: certificate service update at https://umang.gov.in', 'UMANG'],
+    ['Parivahan: licence application status at https://parivahan.gov.in', 'Parivahan'],
+  ])('genuine message claims its own brand, not Parivahan: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.claimedBrands.map((b) => b.name)).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it('fake ECI domain still mismatches against ECI itself', () => {
+    const result = analyseClaimVsProof('ECI: voter ID update mandatory at https://eci-update.xyz/form');
+    expect(result.mismatchedBrands).toContain('Election Commission of India (ECI)');
   });
 });

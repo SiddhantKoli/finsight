@@ -82,7 +82,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'Ministry of Corporate Affairs (MCA)', aliases: ['Ministry of Corporate Affairs', 'MCA21', 'MCA'], domains: ['mca.gov.in'] },
   { name: 'ESIC', aliases: ['ESIC', 'Employees State Insurance'], domains: ['esic.gov.in'] },
   { name: 'Passport Seva', aliases: ['Passport Seva'], domains: ['passportindia.gov.in'] },
-  { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'], domains: ['parivahan.gov.in'] },
+  { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI'], domains: ['parivahan.gov.in'] },
   { name: 'Cyber Crime Portal', aliases: ['Cyber Crime Portal', 'cybercrime.gov.in'], domains: ['cybercrime.gov.in'] },
   { name: 'TRAI', aliases: ['TRAI'], domains: ['trai.gov.in'] },
   { name: 'e-Shram', aliases: ['e-Shram', 'eShram'], domains: ['eshram.gov.in'] },
@@ -293,7 +293,7 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   // context ("my friend Bhim", "cred" as slang, a "bandhan" ceremony).
   if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'].includes(mention.alias)) {
     return mention.matchedText === mention.matchedText.toUpperCase() &&
-      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration)\b/i.test(window));
+      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration|voter|election|demat|trading|parcel|courier|delivery|track|bill|broadband|sim|certificate|document|service|application)\b/i.test(window));
   }
   if (['Canara', 'Bandhan', 'IndusInd'].includes(mention.alias)) {
     return financeContext.test(window) || /\b(?:alert|notice|official|login|verify)\b/i.test(window);
