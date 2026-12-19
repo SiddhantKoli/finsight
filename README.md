@@ -12,6 +12,7 @@ It extracts claims, cross-references them against an authoritative legal knowled
   - **SEBI**: Investment Advisers Regulations (2013/2020), PFUTP Regulations (2003 - pump & dump), Advertisement Code, and August 2024 Finfluencer Circular.
   - **IRDAI & CCPA**: Policyholders Protection Regulations and Dark Patterns Guidelines 2023 under Consumer Protection Act 2019.
 - **Regulatory Risk & Compliance Score (0–100)**: Transparent scoring model that audits wording against statutory prohibitions, penalties, and mandatory risk disclosures.
+- **Claim-vs-Proof Mismatch Check**: compares who a message claims to be (bank, government, company) against where its link actually lands after redirects, using a built-in official-domain registry. Flags OTP/PIN sharing, UPI collect approvals, APK installs and screen-share requests. Verdicts are only *High risk*, *Suspicious*, or *No red flag found* — never “safe”.
 - **Screenshot, Text & URL Analysis**: Upload screenshots (processed with local OCR screening and Gemini Vision), paste text, or fetch public article URLs.
 
 ## Run Locally
