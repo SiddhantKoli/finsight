@@ -65,6 +65,16 @@ export const knowledgeBaseCitationSchema = z.object({
 
 export const claimProofSchema = z.object({
   verdict: z.enum(['High risk', 'Suspicious', 'No red flag found']),
+  // Optional so reports saved before photo checks still parse.
+  source: z.enum(['text', 'url', 'photo']).optional(),
+  photoBrand: z
+    .object({
+      detectedBrands: z.array(
+        z.object({ name: z.string().min(1), matchedText: z.string(), officialDomains: z.array(z.string()) }),
+      ),
+      note: z.string().min(1),
+    })
+    .optional(),
   claimedBrands: z.array(z.object({ name: z.string().min(1), officialDomains: z.array(z.string()) })),
   submittedDomains: z.array(z.string()),
   finalDomain: z.string().nullable(),

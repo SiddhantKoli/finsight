@@ -71,3 +71,34 @@ describe('claim vs proof', () => {
     expect(scam.dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
   });
 });
+
+describe('photo / screenshot brand check (OCR text)', () => {
+  it('reads a mangled SBI wordmark and flags mismatch + OTP danger', () => {
+    const result = analyseClaimVsProof('5 B I  Alert: share the 0TP now, verify at https://sbi-kyc-verify.example', { source: 'photo' });
+    expect(result.source).toBe('photo');
+    expect(result.photoBrand?.detectedBrands.map((b) => b.name)).toContain('State Bank of India (SBI)');
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+    expect(result.dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+    expect(result.verdict).toBe('High risk');
+    expect(result.explanation).toMatch(/screenshot brand\/logo text claims/i);
+  });
+
+  it('matches HDFCBANK wordmark to official domain without calling it safe', () => {
+    const result = analyseClaimVsProof('HDFCBANK: statement ready at https://hdfcbank.com/statements', { source: 'photo' });
+    expect(result.photoBrand?.detectedBrands[0]?.matchedText).toMatch(/HDFC/i);
+    expect(result.matchedBrands).toContain('HDFC Bank');
+    expect(result.verdict).toBe('No red flag found');
+    expect(result.photoBrand?.note).toMatch(/not logo image recognition/i);
+  });
+
+  it('brand in screenshot with no link is not flagged on brand alone', () => {
+    const result = analyseClaimVsProof('Paytm wallet balance updated successfully today', { source: 'photo' });
+    expect(result.photoBrand?.detectedBrands.map((b) => b.name)).toContain('Paytm');
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it('text checks carry no photoBrand block', () => {
+    expect(analyseClaimVsProof('SBI alert https://sbi-verify.xyz').photoBrand).toBeUndefined();
+  });
+});

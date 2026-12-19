@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Flag, Hand, MessageSquareText, Scale } from 'lucide-react';
 import type { Report } from '@/lib/schemas/report';
+import { ReportScamButton } from '@/components/report-scam-button';
 
 type Note = {
   id: string;
@@ -258,6 +259,8 @@ export function MessageView({ report, onOpenAnalysis }: { report: Report; onOpen
           <p className="rail-copy">{report.score.summary}</p>
           <button type="button" className="rail-open" onClick={onOpenAnalysis}>Open full analysis</button>
         </div>
+
+        <ReportScamButton report={report} />
 
         {flagged.length > 0 && (
           <details className="rail-list rail-disclosure">

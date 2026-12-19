@@ -8,10 +8,10 @@ export interface OfficialBrand {
 
 /** Small, auditable registry. A domain not listed here is "unknown", never "safe". */
 export const officialRegistry: OfficialBrand[] = [
-  { name: 'State Bank of India (SBI)', aliases: ['SBI', 'State Bank of India'], domains: ['sbi.co.in', 'onlinesbi.sbi'] },
-  { name: 'HDFC Bank', aliases: ['HDFC Bank', 'HDFC'], domains: ['hdfcbank.com'] },
-  { name: 'ICICI Bank', aliases: ['ICICI Bank', 'ICICI'], domains: ['icicibank.com'] },
-  { name: 'Axis Bank', aliases: ['Axis Bank'], domains: ['axisbank.com'] },
+  { name: 'State Bank of India (SBI)', aliases: ['SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'onlinesbi.sbi', 'sbicard.com'] },
+  { name: 'HDFC Bank', aliases: ['HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfcsec.com'] },
+  { name: 'ICICI Bank', aliases: ['ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icicidirect.com'] },
+  { name: 'Axis Bank', aliases: ['Axis Bank', 'Axis'], domains: ['axisbank.com'] },
   { name: 'Kotak Mahindra Bank', aliases: ['Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com'] },
   { name: 'Punjab National Bank (PNB)', aliases: ['PNB', 'Punjab National Bank'], domains: ['pnbindia.in'] },
   { name: 'Bank of Baroda', aliases: ['Bank of Baroda', 'BOB'], domains: ['bankofbaroda.in'] },
@@ -92,8 +92,52 @@ export function detectClaimedBrands(text: string): OfficialBrand[] {
   );
 }
 
+/**
+ * OCR of a screenshot logo/wordmark often mangles letters: "5BI", "S B I",
+ * "HDFCBANK", "0TP". Normalise those confusables before brand matching so
+ * the photo check reads the brand the screenshot is claiming to be.
+ * This is OCR-text matching, not logo image recognition.
+ */
+export function normalizeOcrText(text: string): string {
+  let t = text.replace(/\|/g, 'I');
+  // Spaced-out wordmarks: "S B I" -> "SBI", "H D F C" -> "HDFC".
+  t = t.replace(/\b(?:[A-Za-z] ){1,}[A-Za-z]\b/g, (m) => m.replace(/ /g, ''));
+  // Confusable digits inside letter tokens: 5BI -> SBI, 0TP -> OTP.
+  // Pure-number tokens (real OTPs, amounts) are left untouched.
+  t = t.replace(/\b(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]+\b/g, (tok) =>
+    tok.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B'),
+  );
+  t = t.replace(/([A-Za-z])BANK\b/gi, '$1 BANK').replace(/StateBank/gi, 'State Bank');
+  return t;
+}
+
+export interface BrandMention {
+  name: string;
+  matchedText: string;
+  officialDomains: string[];
+}
+
+/** Brands named in OCR text, with the exact (normalised) text that matched. */
+export function detectPhotoBrands(ocrText: string): BrandMention[] {
+  const normalized = normalizeOcrText(ocrText);
+  const mentions: BrandMention[] = [];
+  for (const brand of officialRegistry) {
+    for (const alias of brand.aliases) {
+      const match = normalized.match(new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'i'));
+      if (match) {
+        mentions.push({ name: brand.name, matchedText: match[0], officialDomains: brand.domains });
+        break;
+      }
+    }
+  }
+  return mentions;
+}
+
 export interface ClaimProof {
   verdict: ClaimProofVerdict;
+  source: 'text' | 'url' | 'photo';
+  /** Present only for screenshot/photo checks: brand/logo text read by OCR. */
+  photoBrand?: { detectedBrands: BrandMention[]; note: string };
   claimedBrands: { name: string; officialDomains: string[] }[];
   submittedDomains: string[];
   finalDomain: string | null;
@@ -107,9 +151,16 @@ export interface ClaimProof {
 
 export function analyseClaimVsProof(
   text: string,
-  options: { sourceUrl?: string; finalUrl?: string; redirectChain?: string[] } = {},
+  options: { sourceUrl?: string; finalUrl?: string; redirectChain?: string[]; source?: 'text' | 'url' | 'photo' } = {},
 ): ClaimProof {
-  const claimed = detectClaimedBrands(text);
+  const source = options.source ?? 'text';
+  const photoMentions = source === 'photo' ? detectPhotoBrands(text) : [];
+  const claimed =
+    source === 'photo'
+      ? officialRegistry.filter((b) => photoMentions.some((m) => m.name === b.name))
+      : detectClaimedBrands(text);
+  // Danger phrases in a screenshot come through OCR too ("share 0TP").
+  const dangerText = source === 'photo' ? normalizeOcrText(text) : text;
   const urls = extractUrls(text);
   if (options.sourceUrl) urls.unshift(options.sourceUrl);
   const submittedDomains = [...new Set(urls.map(domainOf).filter((d): d is string => Boolean(d)))];
@@ -129,13 +180,13 @@ export function analyseClaimVsProof(
   }
 
   const dangerActions = dangerRules.flatMap((rule) => {
-    const match = text.match(rule.pattern);
+    const match = dangerText.match(rule.pattern);
     if (!match || match.index === undefined) return [];
     // Hard negative: a genuine warning ("never share your OTP",
     // "OTP is 123456, do not share it") mentions the danger action to
     // forbid it. A negation just before, or inside, the matched phrase
     // means this is a warning, not an instruction to do it.
-    const before = text.slice(Math.max(0, match.index - 24), match.index);
+    const before = dangerText.slice(Math.max(0, match.index - 24), match.index);
     const negated =
       /\b(?:never|do not|don't|dont|not to)\b[^.!?]*$/i.test(before) ||
       /\b(?:never|do not|don't|dont)\b/i.test(match[0]);
@@ -152,7 +203,7 @@ export function analyseClaimVsProof(
 
   const explanation =
     mismatchedBrands.length > 0
-      ? `The message claims ${mismatchedBrands.join(', ')}, but the link proof points to ${proofDomains.join(', ') || 'no official domain'} — not the official domain. Do not act on it until you verify through the official app or website you open yourself.`
+      ? `${source === 'photo' ? 'The screenshot brand/logo text claims' : 'The message claims'} ${mismatchedBrands.join(', ')}, but the link proof points to ${proofDomains.join(', ') || 'no official domain'} — not the official domain. Do not act on it until you verify through the official app or website you open yourself.`
       : hardDanger
         ? 'The message asks for a dangerous action. Stop and verify through the official app or a number you already trust.'
         : claimed.length > 0 && matchedBrands.length > 0
@@ -161,6 +212,15 @@ export function analyseClaimVsProof(
 
   return {
     verdict,
+    source,
+    ...(source === 'photo'
+      ? {
+          photoBrand: {
+            detectedBrands: photoMentions,
+            note: 'Brand read from screenshot text by OCR (logo wordmark), not logo image recognition. A matching brand name alone does not prove the screenshot is genuine.',
+          },
+        }
+      : {}),
     claimedBrands: claimed.map((b) => ({ name: b.name, officialDomains: b.domains })),
     submittedDomains,
     finalDomain,

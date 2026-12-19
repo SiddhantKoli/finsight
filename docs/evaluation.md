@@ -26,8 +26,8 @@ evaluation; no live Gemini calls were made for these numbers.
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | message-only | 14 | 1 | 23 | 10 | 77.1% | 93.3% | 58.3% | 71.8% |
-| link-only | 14 | 2 | 22 | 10 | 75.0% | 87.5% | 58.3% | 70.0% |
-| claim-vs-proof | 20 | 3 | 21 | 4 | 85.4% | 87.0% | 83.3% | 85.1% |
+| link-only | 14 | 0 | 24 | 10 | 79.2% | 100.0% | 58.3% | 73.7% |
+| claim-vs-proof | 20 | 1 | 23 | 4 | 89.6% | 95.2% | 83.3% | 88.9% |
 
 Combining both signals raises recall from 58.3% to 83.3% because
 mismatch-only scams (fake domain, no danger request) and danger-only
@@ -41,11 +41,11 @@ one of the single-signal modes.
   (for example "guaranteed 30% monthly returns"). The claim-vs-proof
   check cannot see these; the app's regulatory wording score and
   Gemini analysis are the layers meant to catch them.
-- **False positives (3):** genuine sub-brand domains missing from the
-  registry (`sbicard.com`, `hdfcsec.com`) look like mismatches, and
-  "enter the OTP in your banking app" matches the danger pattern.
-  Growing the official-domain registry is the direct fix for the
-  first two.
+- **False positives (1):** "enter the OTP in your banking app" matches
+  the danger pattern. Two earlier false positives (genuine sub-brand
+  domains `sbicard.com` and `hdfcsec.com`) were fixed by adding those
+  domains to the official registry, which raised combined accuracy
+  from 85.4% to 89.6%.
 
 ## Limits
 
