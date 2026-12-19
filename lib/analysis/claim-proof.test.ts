@@ -430,3 +430,36 @@ describe('genuine delivery OTP and in-app KYC softenings', () => {
     expect(analyseClaimVsProof(text).dangerActions.length).toBeGreaterThan(0);
   });
 });
+
+describe('global and extra Indian registry brands', () => {
+  it.each([
+    ['Google: account locked, verify now at https://google-verify.xyz', 'Google'],
+    ['DHL: parcel held at customs, pay at https://dhl-customs.click', 'DHL'],
+    ['Apple: iCloud account locked, unlock at https://apple-id-verify.top', 'Apple'],
+    ['Netflix: payment failed, update billing at https://netflix-billing.xyz', 'Netflix'],
+    ['Microsoft: account suspended, verify at https://microsoft-verify.click', 'Microsoft'],
+    ['NSDL: demat KYC expired, update at https://nsdl-kyc.xyz', 'NSDL'],
+    ['Dream11: wallet bonus expiring, claim at https://dream11-bonus.click', 'Dream11'],
+  ])('fake domain mismatches: %s', (text, brand) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands).toContain(brand);
+  });
+
+  it.each([
+    ['Google: security alert, review activity at https://google.com/alerts', 'Google'],
+    ['DHL: parcel out for delivery, track at https://dhl.com/track', 'DHL'],
+    ['Netflix: new sign-in to your account, details at https://netflix.com/account', 'Netflix'],
+    ['Ola: your cab ride is booked, details at https://olacabs.com/rides', 'Ola'],
+  ])('genuine domain matches: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.matchedBrands).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it.each([
+    'I ate an apple for lunch, meeting at 5.',
+    'Google it and send me the link please.',
+    'Ola! Long time no see, how are you?',
+  ])('everyday wording is not a brand claim: %s', (text) => {
+    expect(analyseClaimVsProof(text).claimedBrands).toEqual([]);
+  });
+});

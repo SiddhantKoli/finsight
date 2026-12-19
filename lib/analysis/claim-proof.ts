@@ -106,6 +106,35 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'UMANG', aliases: ['UMANG'], domains: ['umang.gov.in'] },
   { name: 'NSE', aliases: ['National Stock Exchange', 'NSE'], domains: ['nseindia.com'] },
   { name: 'BSE', aliases: ['Bombay Stock Exchange', 'BSE'], domains: ['bseindia.com'] },
+  // Global brands that dominate smishing corpora (the external Kavach/
+  // Ushaar real sets are mostly global-brand phishing) and common Indian
+  // scam targets beyond banks/government.
+  { name: 'Google', aliases: ['Google Pay', 'GPay', 'Google'], domains: ['google.com', 'g.co'] },
+  { name: 'Microsoft', aliases: ['Microsoft', 'Outlook', 'Office 365'], domains: ['microsoft.com', 'outlook.com', 'live.com'] },
+  { name: 'Apple', aliases: ['Apple', 'iCloud', 'iTunes'], domains: ['apple.com', 'icloud.com'] },
+  { name: 'Netflix', aliases: ['Netflix'], domains: ['netflix.com'] },
+  { name: 'DHL', aliases: ['DHL'], domains: ['dhl.com'] },
+  { name: 'FedEx', aliases: ['FedEx'], domains: ['fedex.com'] },
+  { name: 'Uber', aliases: ['Uber'], domains: ['uber.com'] },
+  { name: 'Ola', aliases: ['Ola Cabs', 'Ola'], domains: ['olacabs.com'] },
+  { name: 'BookMyShow', aliases: ['BookMyShow'], domains: ['bookmyshow.com'] },
+  { name: 'Policybazaar', aliases: ['Policybazaar', 'Policy Bazaar'], domains: ['policybazaar.com'] },
+  { name: 'NSDL', aliases: ['NSDL'], domains: ['nsdl.co.in'] },
+  { name: 'CDSL', aliases: ['CDSL'], domains: ['cdslindia.com'] },
+  { name: 'MyGov', aliases: ['MyGov'], domains: ['mygov.in'] },
+  { name: 'Sanchar Saathi', aliases: ['Sanchar Saathi', 'Chakshu'], domains: ['sancharsaathi.gov.in'] },
+  { name: 'NHAI', aliases: ['NHAI', 'National Highways Authority'], domains: ['nhai.gov.in'] },
+  { name: 'SpiceJet', aliases: ['SpiceJet'], domains: ['spicejet.com'] },
+  { name: 'Akasa Air', aliases: ['Akasa Air', 'Akasa'], domains: ['akasaair.com'] },
+  { name: 'Tata Capital', aliases: ['Tata Capital'], domains: ['tatacapital.com'] },
+  { name: 'Muthoot Finance', aliases: ['Muthoot Finance', 'Muthoot'], domains: ['muthootfinance.com'] },
+  { name: 'Shriram Finance', aliases: ['Shriram Finance'], domains: ['shriramfinance.in'] },
+  { name: 'Nykaa', aliases: ['Nykaa'], domains: ['nykaa.com'] },
+  { name: 'Ajio', aliases: ['Ajio', 'AJIO'], domains: ['ajio.com'] },
+  { name: 'Dream11', aliases: ['Dream11'], domains: ['dream11.com'] },
+  { name: 'CoinDCX', aliases: ['CoinDCX'], domains: ['coindcx.com'] },
+  { name: 'WazirX', aliases: ['WazirX'], domains: ['wazirx.com'] },
+  { name: 'Binance', aliases: ['Binance'], domains: ['binance.com'] },
 ];
 
 const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar', 'TRAI']);
@@ -291,7 +320,7 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   }
   // Short acronyms that are also names/words need uppercase + finance
   // context ("my friend Bhim", "cred" as slang, a "bandhan" ceremony).
-  if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'].includes(mention.alias)) {
+  if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG', 'DHL', 'NSDL', 'CDSL', 'NHAI'].includes(mention.alias)) {
     return mention.matchedText === mention.matchedText.toUpperCase() &&
       (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration|voter|election|demat|trading|parcel|courier|delivery|track|bill|broadband|sim|certificate|document|service|application)\b/i.test(window));
   }
@@ -304,6 +333,22 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   }
   if (mention.alias === 'IndiGo') {
     return /\b(?:flight|booking|pnr|ticket|boarding|refund|airline|check-in)\b/i.test(window);
+  }
+  if (mention.alias === 'Apple') {
+    // The fruit is not Apple Inc.
+    if (/\b(?:eat|ate|fruit|lunch|juice|pie|tree|kg|kilo|dozen)\b/i.test(window)) {
+      return /\b(?:account|icloud|iphone|payment|billing|locked|verify|security|subscription)\b/i.test(window);
+    }
+  }
+  if (mention.alias === 'Ola') {
+    // "Ola" is also a greeting/name; Ola Cabs needs ride context.
+    return /\b(?:cab|ride|driver|booking|trip|otp|refund|fare|auto)\b/i.test(window);
+  }
+  if (mention.alias === 'Google') {
+    // "google it" is a verb, not a sender claim.
+    if (/\bgoogle\s+(?:it|this|that|the|how|what|for)\b/i.test(window)) {
+      return /\b(?:account|locked|suspended|verify|security alert|payment|billing)\b/i.test(window);
+    }
   }
   if (mention.alias === 'Amazon') {
     // The rainforest is not Amazon India.
