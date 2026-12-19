@@ -478,13 +478,13 @@ export function detectPhotoBrands(ocrText: string): BrandMention[] {
 /* ------------------------------------------------------------------ */
 
 const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|de do|dedo|share karo)`;
-const otpObject = String.raw`(?:otp|pin|cvv|password|passcode)`;
+const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|verification code|security code|card number)`;
 
 const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Share OTP / PIN / CVV',
     pattern: new RegExp(
-      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|de do|dedo|share karo)\b`,
+      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|de do|dedo|share karo)\b|\benter\b[^.!?\n]{0,30}\b${otpObject}\b[^.!?\n]{0,40}\b(?:receive|refund|cashback|credited|prize)\b`,
       'gi',
     ),
     why: 'Banks and officials never need your OTP, PIN, CVV or password.',
@@ -506,7 +506,7 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   },
   {
     action: 'Screen-share / remote access',
-    pattern: /\b(?:anydesk|teamviewer|quicksupport|screen[ -]?shar\w*|remote access)\b/gi,
+    pattern: /\b(?:anydesk|teamviewer|quicksupport|rustdesk|zoho assist|screen[ -]?shar\w*|remote access)\b/gi,
     why: 'Screen-sharing lets a stranger watch OTPs and operate your phone.',
   },
   {
@@ -556,7 +556,7 @@ const bypassNegationPattern =
 
 const governingNegationPatterns: RegExp[] = [
   // never / do not / will not … (to) share|approve|install|ask …
-  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|pay|transfer|dial|disconnect|batao|bhejo)\b/i,
+  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|pay|transfer|dial|disconnect|submit|upload|click|deposit|disable|batao|bhejo)\b/i,
   // no one / bank staff / we … never|not … ask|call|request
   /\b(?:no one|nobody|no bank|bank staff|officials?|we|they|staff)\b[^,]{0,30}\b(?:never|not|won't|will not)\b[^,]{0,20}\b(?:ask|call|request)\b/i,
   /\b(?:no one|nobody|no bank|no official)\b[^,]{0,40}\b(?:ask|call|request)\b/i,
@@ -608,7 +608,7 @@ function isNegatedDanger(text: string, matchIndex: number, matchText: string): b
   if (/\b(?:otp|pin|cvv|password)\b[^.!?,]{0,30}\bmat\b/i.test(hinglishWindow)) return true;
   if (/\bkabhi\b[^.!?]{0,50}\b(?:nahi|nahin|mat)\b/i.test(cleaned)) return true;
   if (/\b(?:otp|pin|cvv)\b[^.!?,]{0,30}\b(?:nahi|nahin)\s+(?:batana|dena|karna|share)\b/i.test(hinglishWindow)) return true;
-  if (/\bmat\s+(?:batao|bhejo|share|karo|batana|dena)\b/i.test(cleaned)) return true;
+  if (/\bmat\s+(?:batao|bhejo|share|karo|batana|dena|bharo|kholo|do)\b/i.test(cleaned)) return true;
   return false;
 }
 
@@ -624,6 +624,8 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
   const window = text.slice(Math.max(0, matchIndex - 80), matchIndex + matchText.length + 80);
   if (action === 'Share OTP / PIN / CVV') {
     const enterOnly = /\benter\b/i.test(matchText) && !/\b(?:share|send|tell|give|provide|read out|batao|bhejo|ask)\b/i.test(matchText);
+    // "Enter UPI PIN to receive refund" is the scam, not in-app use.
+    if (enterOnly && /\b(?:receive|refund|cashback|credited|prize)\b/i.test(window)) return false;
     // Entering an OTP in the official/banking app or site is normal;
     // sharing it with a person is not.
     if (enterOnly && (ctx.matched || /\b(?:official|banking|bank|your)\s+(?:app|website|site)\b|\bin the app\b|\bapp mein\b/i.test(window))) {
