@@ -571,3 +571,29 @@ describe('awareness messages quoting a fake domain', () => {
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('news-article links about a brand (overnight loop hour 5)', () => {
+  it.each([
+    'SBI share price rises 3% after Q2 results. Read the full story at https://www.moneycontrol.com/news/sbi-q2',
+    'HDFC Bank Q2 profit up 5%, analysts say. Details: https://economictimes.indiatimes.com/hdfc-bank-q2',
+    'RBI keeps repo rate unchanged at 6.5%. Read more at https://www.livemint.com/rbi-policy',
+    'Zerodha founder explains why demat accounts grew. Interview at https://www.youtube.com/watch?v=abc123',
+    'Netflix announces new series, trailer at https://www.youtube.com/watch?v=xyz',
+  ])('does not flag a news story about the brand: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    // Action framing cancels the news courtesy.
+    'SBI news: your account blocked, verify at https://www.moneycontrol.com/verify',
+    'SBI share price rises. Share your OTP to claim bonus shares at https://www.moneycontrol.com/claim',
+    // News framing to an unknown domain still mismatches.
+    'SBI share price rises after Q2 results. Read more at https://sbi-news-verify.xyz/story',
+    // No news framing: a statement link to a news domain still mismatches.
+    'SBI: your statement is ready. View it at https://www.moneycontrol.com/statements',
+  ])('action framing or unknown domain still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});

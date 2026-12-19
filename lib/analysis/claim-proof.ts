@@ -938,6 +938,32 @@ export function analyseClaimVsProof(
         });
       }
     }
+    // News courtesy (precision): a story *about* a brand linking to a
+    // known news/video domain ("SBI share price rises after Q2
+    // results, read at moneycontrol.com") presents the brand as the
+    // subject, not the sender. Narrow: text source only, the domain
+    // must be a known news/video outlet, the text must carry news
+    // framing, and any action framing (blocked / verify / OTP /
+    // refund …) cancels it, so a fake "news" link asking the reader
+    // to verify still mismatches, as does a news-framed link to an
+    // unknown domain.
+    if (source === 'text' && nonOfficialDomains.length > 0) {
+      const newsDomains = new Set([
+        'moneycontrol.com', 'indiatimes.com', 'livemint.com', 'ndtv.com',
+        'hindustantimes.com', 'indianexpress.com', 'thehindu.com',
+        'business-standard.com', 'cnbctv18.com', 'bloomberg.com',
+        'reuters.com', 'bbc.com', 'bbc.co.uk', 'youtube.com', 'youtu.be',
+        'timesnownews.com', 'news18.com', 'zeebiz.com', 'financialexpress.com',
+      ]);
+      const strippedText = stripUrls(brandText).replace(/\bshare price\b/gi, ' ');
+      const actionFraming =
+        /\b(?:verify|login|log in|sign in|update your|claim|blocked|expir\w*|kyc|password|share|enter|approve|refund|prize|won|urgent|otp|pin|cvv|pay now|payment failed)\b/i.test(strippedText);
+      const newsFraming =
+        /\b(?:share price|shares? (?:rose|fell|rises|falls|jumped|dropped)|q[1-4]\b|results|profit|repo rate|founder|announces|announced|trailer|interview|read (?:more|the full)|full story|analysts|earnings|press release|launches|launched)\b/i.test(strippedText);
+      if (newsFraming && !actionFraming) {
+        nonOfficialDomains = nonOfficialDomains.filter((domain) => !newsDomains.has(domain));
+      }
+    }
     // Awareness messages quote the fake domain they warn about
     // ("fraudsters send 'share OTP at sbi-verify.xyz'. Never click.
     // Report at sbi.co.in"). A quoted non-official domain is exempt
