@@ -82,4 +82,26 @@ describe('scoring false positives', () => {
     );
     expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
   });
+
+  it('does not flag genuine payment-app wording or a price-list fee', () => {
+    for (const text of [
+      'Send money to your family instantly with UPI on Google Pay. No charges.',
+      'Pay your electricity bill via PhonePe and get cashback. Send money to any UPI ID instantly.',
+      'Join our gym today. Joining fee Rs 999 and admin fee Rs 499 for the morning batch.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.breakdown.find((b) => b.category === 'Payment Channel & Fund Routing')?.status).toBe('pass');
+      expect(result.score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('still flags advance-fee and personal-channel payment scams', () => {
+    for (const text of [
+      'Work from home job: pay joining fee Rs 1,499 to my UPI ID to start earning.',
+      'Send money to this number for loan processing. Admin fee Rs 2,999 only today.',
+      'Guaranteed income scheme: send money to this UPI ID to activate your account.',
+    ]) {
+      expect(scoreOf(text).score.breakdown.find((b) => b.category === 'Payment Channel & Fund Routing')?.status).toBe('fail');
+    }
+  });
 });

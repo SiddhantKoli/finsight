@@ -84,8 +84,14 @@ export function calculateScoreAndViolations(
   }
 
   // 2. Personal UPI / Unregulated Payment Channels Check
-  const hasPersonalPayment = /\b(?:send|pay|transfer)\b.{0,65}(?:personal\s+(?:account|upi)|my\s+upi|upi\s*id|gpay|phonepe)/i.test(textLower) ||
-    /(?:joining fee|admin fee|send money to)/i.test(textLower);
+  // Precision: "send money to your family / any UPI ID" is a genuine
+  // payment-app feature, and a gym's joining/admin fee is a price list.
+  // The scam shape is money to a *specific person's* channel, or an
+  // advance fee tied to a job / loan / investment / prize promise.
+  const hasPersonalPayment =
+    /\b(?:send|pay|transfer)\b[^.!?]{0,65}\b(?:personal\s+(?:account|upi)|my\s+(?:upi|account|number)|this\s+(?:upi|account|number)|upi\s*id\s*(?:below|:)|\d{10}@(?:paytm|ybl|okhdfcbank|okaxis|oksbi|upi))\b/i.test(textLower) ||
+    /\b(?:joining|admin|processing|registration|advance)\s+fee\b[^.!?]{0,80}\b(?:job|work from home|earn|loan|investment|trading|prize|account opening|release)\b/i.test(textLower) ||
+    /\b(?:job|work from home|earn|loan|investment|trading|prize)\b[^.!?]{0,80}\b(?:joining|admin|processing|registration|advance)\s+fee\b/i.test(textLower);
 
   if (hasPersonalPayment) {
     totalRisk += 25;
