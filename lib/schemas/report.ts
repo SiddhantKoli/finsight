@@ -63,6 +63,19 @@ export const knowledgeBaseCitationSchema = z.object({
   url: z.string().optional(),
 });
 
+export const claimProofSchema = z.object({
+  verdict: z.enum(['High risk', 'Suspicious', 'No red flag found']),
+  claimedBrands: z.array(z.object({ name: z.string().min(1), officialDomains: z.array(z.string()) })),
+  submittedDomains: z.array(z.string()),
+  finalDomain: z.string().nullable(),
+  redirectDomains: z.array(z.string()),
+  finalDomainChecked: z.boolean(),
+  matchedBrands: z.array(z.string()),
+  mismatchedBrands: z.array(z.string()),
+  dangerActions: z.array(z.object({ action: z.string().min(1), why: z.string().min(1), excerpt: z.string() })),
+  explanation: z.string().min(1),
+});
+
 export const reportSchema = z.object({
   id: z.string().min(1),
   assessment: z.enum([
@@ -98,6 +111,8 @@ export const reportSchema = z.object({
     inconsistent: z.array(statementSchema),
   }),
   checklist: z.array(statementSchema),
+  // Optional so reports saved before this feature still parse.
+  claimProof: claimProofSchema.optional(),
   sources: z.array(sourceSchema),
   liveVerificationPerformed: z.boolean(),
 });
@@ -108,3 +123,4 @@ export type Statement = z.infer<typeof statementSchema>;
 export type ReportScore = z.infer<typeof scoreSchema>;
 export type LegalViolation = z.infer<typeof legalViolationSchema>;
 export type KnowledgeBaseCitation = z.infer<typeof knowledgeBaseCitationSchema>;
+export type ClaimProofReport = z.infer<typeof claimProofSchema>;

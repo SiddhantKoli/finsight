@@ -1,0 +1,165 @@
+export type ClaimProofVerdict = 'High risk' | 'Suspicious' | 'No red flag found';
+
+export interface OfficialBrand {
+  name: string;
+  aliases: string[];
+  domains: string[];
+}
+
+/** Small, auditable registry. A domain not listed here is "unknown", never "safe". */
+export const officialRegistry: OfficialBrand[] = [
+  { name: 'State Bank of India (SBI)', aliases: ['SBI', 'State Bank of India'], domains: ['sbi.co.in', 'onlinesbi.sbi'] },
+  { name: 'HDFC Bank', aliases: ['HDFC Bank', 'HDFC'], domains: ['hdfcbank.com'] },
+  { name: 'ICICI Bank', aliases: ['ICICI Bank', 'ICICI'], domains: ['icicibank.com'] },
+  { name: 'Axis Bank', aliases: ['Axis Bank'], domains: ['axisbank.com'] },
+  { name: 'Kotak Mahindra Bank', aliases: ['Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com'] },
+  { name: 'Punjab National Bank (PNB)', aliases: ['PNB', 'Punjab National Bank'], domains: ['pnbindia.in'] },
+  { name: 'Bank of Baroda', aliases: ['Bank of Baroda', 'BOB'], domains: ['bankofbaroda.in'] },
+  { name: 'Reserve Bank of India (RBI)', aliases: ['RBI', 'Reserve Bank of India'], domains: ['rbi.org.in'] },
+  { name: 'SEBI', aliases: ['SEBI'], domains: ['sebi.gov.in'] },
+  { name: 'IRDAI', aliases: ['IRDAI'], domains: ['irdai.gov.in'] },
+  { name: 'NPCI / UPI', aliases: ['NPCI'], domains: ['npci.org.in'] },
+  { name: 'UIDAI / Aadhaar', aliases: ['UIDAI', 'Aadhaar'], domains: ['uidai.gov.in'] },
+  { name: 'Income Tax Department', aliases: ['Income Tax Department', 'Income Tax'], domains: ['incometax.gov.in'] },
+  { name: 'EPFO', aliases: ['EPFO', 'Employees Provident Fund'], domains: ['epfindia.gov.in'] },
+  { name: 'IRCTC', aliases: ['IRCTC'], domains: ['irctc.co.in'] },
+  { name: 'India Post', aliases: ['India Post'], domains: ['indiapost.gov.in'] },
+  { name: 'LIC', aliases: ['LIC', 'Life Insurance Corporation'], domains: ['licindia.in'] },
+  { name: 'Amazon India', aliases: ['Amazon'], domains: ['amazon.in', 'amazon.com'] },
+  { name: 'Flipkart', aliases: ['Flipkart'], domains: ['flipkart.com'] },
+  { name: 'Paytm', aliases: ['Paytm'], domains: ['paytm.com'] },
+  { name: 'PhonePe', aliases: ['PhonePe'], domains: ['phonepe.com'] },
+  { name: 'WhatsApp', aliases: ['WhatsApp'], domains: ['whatsapp.com'] },
+  { name: 'Telegram', aliases: ['Telegram'], domains: ['telegram.org'] },
+];
+
+const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
+  {
+    action: 'Share OTP / PIN / CVV',
+    pattern: /\b(?:share|send|tell|enter|give)\b.{0,40}\b(?:otp|pin|cvv|password)\b|\b(?:otp|pin|cvv)\b.{0,30}\b(?:share|send|tell)\b/i,
+    why: 'Banks and officials never need your OTP, PIN, CVV or password.',
+  },
+  {
+    action: 'Approve a UPI collect / payment request',
+    pattern: /\b(?:approve|accept)\b.{0,40}\b(?:upi|collect|payment request)\b|\bupi collect\b|\bscan\b.{0,30}\bqr\b.{0,40}\b(?:receive|refund|prize)\b/i,
+    why: 'Approving a UPI collect request or scanning a QR to “receive” money can debit your account.',
+  },
+  {
+    action: 'Install an APK / app from a link',
+    pattern: /\.apk\b|\b(?:download|install)\b.{0,40}\b(?:apk|app)\b.{0,40}\b(?:link|below|here)\b/i,
+    why: 'Apps installed from message links can steal OTPs and banking access.',
+  },
+  {
+    action: 'Screen-share / remote access',
+    pattern: /\b(?:anydesk|teamviewer|quicksupport|screen[ -]?shar\w*|remote access)\b/i,
+    why: 'Screen-sharing lets a stranger watch OTPs and operate your phone.',
+  },
+];
+
+const secondLevelSuffixes = new Set(['co.in', 'gov.in', 'ac.in', 'org.in', 'net.in', 'res.in', 'co.uk', 'com.au']);
+
+/** Registrable-domain approximation good enough for display + registry matching. */
+export function registrableDomain(hostname: string): string {
+  const host = hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  const parts = host.split('.').filter(Boolean);
+  if (parts.length <= 2) return host;
+  const lastTwo = parts.slice(-2).join('.');
+  return secondLevelSuffixes.has(lastTwo) ? parts.slice(-3).join('.') : lastTwo;
+}
+
+export function extractUrls(text: string): string[] {
+  const found = text.match(/\bhttps?:\/\/[^\s<>"')\]]+/gi) ?? [];
+  const bare = text.match(/\b(?:[a-z0-9-]+\.)+(?:com|in|org|net|io|xyz|top|click|link|info|site|online|live|app|me|co)(?:\/[^\s<>"')\]]*)?/gi) ?? [];
+  const all = [...found, ...bare.map((u) => `https://${u}`)];
+  return [...new Set(all.map((u) => u.replace(/[.,;:]+$/, '')))].slice(0, 10);
+}
+
+function domainOf(url: string): string | null {
+  try {
+    return registrableDomain(new URL(url).hostname);
+  } catch {
+    return null;
+  }
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function detectClaimedBrands(text: string): OfficialBrand[] {
+  return officialRegistry.filter((brand) =>
+    brand.aliases.some((alias) => new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'i').test(text)),
+  );
+}
+
+export interface ClaimProof {
+  verdict: ClaimProofVerdict;
+  claimedBrands: { name: string; officialDomains: string[] }[];
+  submittedDomains: string[];
+  finalDomain: string | null;
+  redirectDomains: string[];
+  finalDomainChecked: boolean;
+  matchedBrands: string[];
+  mismatchedBrands: string[];
+  dangerActions: { action: string; why: string; excerpt: string }[];
+  explanation: string;
+}
+
+export function analyseClaimVsProof(
+  text: string,
+  options: { sourceUrl?: string; finalUrl?: string; redirectChain?: string[] } = {},
+): ClaimProof {
+  const claimed = detectClaimedBrands(text);
+  const urls = extractUrls(text);
+  if (options.sourceUrl) urls.unshift(options.sourceUrl);
+  const submittedDomains = [...new Set(urls.map(domainOf).filter((d): d is string => Boolean(d)))];
+  const redirectDomains = [...new Set((options.redirectChain ?? []).map(domainOf).filter((d): d is string => Boolean(d)))];
+  const finalDomain = options.finalUrl ? domainOf(options.finalUrl) : redirectDomains.at(-1) ?? null;
+  // Once redirects are followed, only the final domain counts as proof:
+  // a trusted-looking first link must not hide where it actually lands.
+  const proofDomains = finalDomain ? [finalDomain] : submittedDomains;
+
+  const matchedBrands: string[] = [];
+  const mismatchedBrands: string[] = [];
+  for (const brand of claimed) {
+    if (proofDomains.length === 0) continue;
+    const official = brand.domains.map(registrableDomain);
+    if (proofDomains.some((d) => official.includes(d))) matchedBrands.push(brand.name);
+    else mismatchedBrands.push(brand.name);
+  }
+
+  const dangerActions = dangerRules.flatMap((rule) => {
+    const match = text.match(rule.pattern);
+    return match ? [{ action: rule.action, why: rule.why, excerpt: match[0].slice(0, 160) }] : [];
+  });
+
+  const hardDanger = dangerActions.length > 0;
+  const verdict: ClaimProofVerdict =
+    (mismatchedBrands.length > 0 && hardDanger) || dangerActions.length >= 2
+      ? 'High risk'
+      : mismatchedBrands.length > 0 || hardDanger
+        ? 'Suspicious'
+        : 'No red flag found';
+
+  const explanation =
+    mismatchedBrands.length > 0
+      ? `The message claims ${mismatchedBrands.join(', ')}, but the link proof points to ${proofDomains.join(', ') || 'no official domain'} — not the official domain. Do not act on it until you verify through the official app or website you open yourself.`
+      : hardDanger
+        ? 'The message asks for a dangerous action. Stop and verify through the official app or a number you already trust.'
+        : claimed.length > 0 && matchedBrands.length > 0
+          ? 'The claimed name and the link domain match our official registry. That is not a guarantee — still verify inside the official app.'
+          : 'No claim-vs-proof mismatch or dangerous action was found. That does not prove the message is genuine.';
+
+  return {
+    verdict,
+    claimedBrands: claimed.map((b) => ({ name: b.name, officialDomains: b.domains })),
+    submittedDomains,
+    finalDomain,
+    redirectDomains,
+    finalDomainChecked: Boolean(finalDomain),
+    matchedBrands,
+    mismatchedBrands,
+    dangerActions,
+    explanation,
+  };
+}

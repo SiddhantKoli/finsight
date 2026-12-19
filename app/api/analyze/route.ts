@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { assembleReport } from '@/lib/analysis/report';
 import { extractImageWithOcr } from '@/lib/analysis/ocr';
 import { extractImageWithVision, extractClaimsWithAI, verifyWithKnowledgeBaseAI } from '@/lib/analysis/gemini';
-import { fetchReadablePage } from '@/lib/analysis/url';
+import { fetchReadablePage, resolveFinalUrl } from '@/lib/analysis/url';
+import { extractUrls } from '@/lib/analysis/claim-proof';
 import { saveReport } from '@/lib/analysis/store';
 import { redactSensitive } from '@/lib/privacy/redact';
 import { imageFileSchema, textInputSchema, urlInputSchema } from '@/lib/schemas/input';
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
     const mode = z.enum(['image', 'text', 'url']).parse(form.get('mode'));
     let text = '';
     let sourceUrl: string | undefined;
+    let finalUrl: string | undefined;
+    let redirectChain: string[] | undefined;
 
     const hasAiKey = Boolean(process.env.GEMINI_API_KEY);
 
@@ -27,7 +30,9 @@ export async function POST(request: Request) {
       const raw = urlInputSchema.parse(form.get('url'));
       const page = await fetchReadablePage(raw);
       text = page.text;
-      sourceUrl = page.url;
+      sourceUrl = raw;
+      finalUrl = page.url;
+      redirectChain = page.redirectChain;
     }
 
     if (mode === 'image') {
@@ -62,9 +67,22 @@ export async function POST(request: Request) {
     const claims = hasAiKey ? await extractClaimsWithAI(text) : undefined;
     const verifiedResults = claims ? await verifyWithKnowledgeBaseAI(text, claims) : undefined;
 
+    if (!finalUrl) {
+      const embedded = extractUrls(text)[0];
+      if (embedded) {
+        try {
+          const resolved = await resolveFinalUrl(embedded);
+          finalUrl = resolved.finalUrl;
+          redirectChain = resolved.redirectChain;
+        } catch { /* Link could not be followed; report says final domain was not checked. */ }
+      }
+    }
+
     const report = assembleReport(text, {
       claims,
       sourceUrl,
+      finalUrl,
+      redirectChain,
       verifiedResults,
     });
 

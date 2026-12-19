@@ -105,6 +105,42 @@ export function AnalysisView({ report }: { report: Report }) {
               ? `${report.indicators.length} wording ${report.indicators.length === 1 ? 'pattern needs' : 'patterns need'} a closer look. Check the claim and any registration before acting.`
               : 'No specific wording pattern was flagged. The claim still needs independent checking.'}</p>
           </div>
+          {report.claimProof && (
+            <div className="claim-proof" aria-label="Claim versus proof check">
+              <div className="claim-proof-head">
+                <h3>Claim vs proof</h3>
+                <span className={`claim-proof-verdict claim-proof-${report.claimProof.verdict === 'High risk' ? 'high' : report.claimProof.verdict === 'Suspicious' ? 'suspicious' : 'clear'}`}>{report.claimProof.verdict}</span>
+              </div>
+              <div className="claim-proof-grid">
+                <div className="claim-proof-card">
+                  <p className="claim-proof-label">Claim card — who it says it is</p>
+                  {report.claimProof.claimedBrands.length > 0 ? (
+                    <ul>{report.claimProof.claimedBrands.map((brand) => (
+                      <li key={brand.name}><strong>{brand.name}</strong><span>Official: {brand.officialDomains.join(', ')}</span></li>
+                    ))}</ul>
+                  ) : <p>No known bank, government or company name was claimed.</p>}
+                </div>
+                <div className="claim-proof-card">
+                  <p className="claim-proof-label">Proof card — where the link really goes</p>
+                  <ul>
+                    <li><strong>{report.claimProof.finalDomain ?? report.claimProof.submittedDomains[0] ?? 'No link found'}</strong>
+                      <span>{report.claimProof.finalDomainChecked ? 'Final domain after redirects' : report.claimProof.submittedDomains.length ? 'Link domain in the message (redirects not followed)' : 'Nothing to check'}</span></li>
+                    {report.claimProof.redirectDomains.length > 1 && <li><span>Redirect path: {report.claimProof.redirectDomains.join(' → ')}</span></li>}
+                    {report.claimProof.mismatchedBrands.length > 0 && <li className="claim-proof-mismatch">Mismatch: not the official domain of {report.claimProof.mismatchedBrands.join(', ')}.</li>}
+                    {report.claimProof.matchedBrands.length > 0 && <li>Domain matches {report.claimProof.matchedBrands.join(', ')} in our registry.</li>}
+                  </ul>
+                </div>
+              </div>
+              {report.claimProof.dangerActions.length > 0 && (
+                <ul className="claim-proof-danger">
+                  {report.claimProof.dangerActions.map((danger) => (
+                    <li key={danger.action}><strong>{danger.action}.</strong> {danger.why}</li>
+                  ))}
+                </ul>
+              )}
+              <p className="claim-proof-explanation">{report.claimProof.explanation}</p>
+            </div>
+          )}
           <p className="analysis-caution">The risk score flags wording; it does not verify a person or a promised return.</p>
 
           <div className="analysis-subhead">
