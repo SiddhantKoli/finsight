@@ -5,8 +5,8 @@ run with `npx vitest run lib/analysis/evaluation.test.ts`.
 
 ## Setup
 
-80 hand-written synthetic messages: 40 scams modelled on common Indian
-WhatsApp/SMS patterns and 40 safe hard negatives (genuine-style bank and
+96 hand-written synthetic messages: 48 scams modelled on common Indian
+WhatsApp/SMS patterns and 48 safe hard negatives (genuine-style bank and
 government messages, "never share your OTP" warnings, official-domain
 links, money-received notices). No real user messages are included.
 
@@ -27,11 +27,11 @@ evaluation; no live Gemini calls were made for these numbers.
 
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| message-only | 29 | 0 | 40 | 11 | 86.3% | 100.0% | 72.5% | 84.1% |
-| link-only | 21 | 0 | 40 | 19 | 76.3% | 100.0% | 52.5% | 68.9% |
-| claim-vs-proof | 38 | 0 | 40 | 2 | 97.5% | 100.0% | 95.0% | 97.4% |
+| message-only | 34 | 0 | 48 | 14 | 85.4% | 100.0% | 70.8% | 82.9% |
+| link-only | 26 | 0 | 48 | 22 | 77.1% | 100.0% | 54.2% | 70.3% |
+| claim-vs-proof | 46 | 0 | 48 | 2 | 97.9% | 100.0% | 95.8% | 97.9% |
 
-Combining both signals raises recall from 72.5% to 95.0% because
+Combining both signals raises recall from 70.8% to 95.8% because
 mismatch-only scams (fake domain, no danger request) and danger-only
 scams (OTP/UPI/APK request, no claimed brand) are each invisible to
 one of the single-signal modes.
@@ -178,7 +178,7 @@ labelled safe in the dataset.
 
 ## Limits
 
-The 80-message set is small and written by the same author as the
+The 96-message set is small and written by the same author as the
 rules, so those numbers are an internal sanity check, not field
 accuracy. The external real sets fix the size problem but mask URLs,
 skew global, and their safe messages are mostly personal texts, not
@@ -232,3 +232,56 @@ bank/government traffic.
   (wording + floor, no Gemini) equals claim-vs-proof on SMS sets
   because the wording score never reaches the High-Risk threshold
   there. No live Gemini calls were made for any of these numbers.
+
+## Overnight loop, third hour (20 December 2026, ~02:31 IST)
+
+Precision-first fixes, each with scam guardrails so the courtesy
+cannot be used as a bypass:
+
+- **Merchant-domain courtesy:** a genuine bank debit/spend alert
+  linking to the merchant's own official domain (SBI debit towards
+  Amazon → `amazon.in`, HDFC card spend at Swiggy → `swiggy.com`),
+  or a casual brand mention next to a genuine link to another known
+  brand, is no longer a mismatch. This was the remaining
+  false-positive class on the Ushaar Indic external set. Narrow:
+  text source only, domain official for another registry brand,
+  transaction context or a weak primary mention, and any action
+  framing (verify / claim / blocked / refund / share / OTP …)
+  cancels it — "SBI alert: verify your Amazon refund by sharing the
+  OTP at amazon.in" and "Myntra: claim refund at amazon.in" still
+  mismatch. A merchant link is neither a match nor a mismatch for
+  the claimed brand.
+- **TRAI acronym gate** now accepts spam/telecom context, so a
+  genuine "TRAI: report spam calls on trai.gov.in or Sanchar Saathi
+  app" is claimed by TRAI, not Sanchar Saathi.
+- **OTP gerunds:** "by sharing/telling the OTP" is now a danger
+  action, while gerund warnings ("Sharing your OTP can empty your
+  account", "Sharing OTP is dangerous") are not flagged unless they
+  name the scammer as recipient.
+- **Awareness quotes:** an awareness message quoting the fake domain
+  it warns about, with the official domain also present and an
+  explicit never-click warning, is not a mismatch, and the quoted
+  example no longer fires the OTP danger rule (single-quoted
+  examples included). Unquoted fake links still mismatch.
+- Internal set grown 80 → 96 messages (48/48): claim-vs-proof
+  97.9% accuracy, **100.0% precision, 0 false positives**, 95.8%
+  recall (table at top). A separate 60-message genuine-message probe
+  (official-domain alerts for every registry brand class, delivery
+  OTP, warnings) went from 4 false alarms to 0.
+- **First live Gemini test** (Flash-Lite, batched 20 messages per
+  request to save quota; per-message scam/safe verdict prompt):
+  80-case internal set 40 TP / 0 FP / 40 TN / 0 FN, and a harder
+  40-case set (awareness quotes, FD guaranteed interest, sale/flight
+  urgency, registered-adviser and delivery-OTP hard negatives vs
+  investment/job/lottery/digital-arrest scams) 20/0/20/0 — 100%
+  precision and recall on both, using **6 live Gemini requests**
+  of the 350 overnight cap. On that same hard set the deterministic
+  claim-vs-proof layer alone is 100% precision (6 flagged, all
+  scams, 0 FP) at 30% recall: the wording/Gemini layer carries the
+  investment/job scams claim-vs-proof cannot see, as designed.
+  Caveat: both sets are synthetic and author-written, and batched
+  classification is not identical to the app's per-message
+  extract+verify calls, so this is a sanity check, not field
+  accuracy. External Kavach/Ushaar sets were not re-run this hour
+  (datasets not retained on disk; merchant fix targets their
+  remaining FP class and needs a re-download to confirm the count).

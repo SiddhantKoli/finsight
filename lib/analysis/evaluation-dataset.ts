@@ -67,6 +67,16 @@ export const evaluationCases: EvalCase[] = [
   { id: 's39', label: 'scam', category: 'danger-only', text: 'Sir, OTP bhej dijiye, warna account band ho jayega.' },
   { id: 's40', label: 'scam', category: 'danger-only', text: 'Turn off your antivirus and install AnyDesk so we can secure your account.' },
 
+  // ---- Scam: hour-3 guardrails (merchant action framing, gerunds) ----
+  { id: 's41', label: 'scam', category: 'mismatch+danger', text: 'SBI alert: verify your Amazon refund by sharing the OTP with our officer at https://amazon.in/refund' },
+  { id: 's42', label: 'scam', category: 'mismatch-only', text: 'Myntra: claim your refund at https://amazon.in/claim' },
+  { id: 's43', label: 'scam', category: 'danger-only', text: 'Complete verification by telling us the OTP you received.' },
+  { id: 's44', label: 'scam', category: 'mismatch-only', text: 'SBI awareness: never click https://sbi-verify.xyz, report at https://sbi.co.in' },
+  { id: 's45', label: 'scam', category: 'mismatch+danger', text: 'HDFC Bank: Rs 899 spent at Swiggy. Verify the transaction and share OTP at https://swiggy-verify.xyz' },
+  { id: 's46', label: 'scam', category: 'danger-only', text: 'Your SIM will be blocked. Press 1 to talk to the officer and share the verification code.' },
+  { id: 's47', label: 'scam', category: 'mismatch-only', text: 'TRAI: your number will be disconnected. Verify at https://trai-verify.xyz' },
+  { id: 's48', label: 'scam', category: 'danger-only', text: 'By sharing the PIN with our team your account will be secured. Do it now.' },
+
   // ---- Safe hard negatives: genuine-looking official messages ----
   { id: 'n01', label: 'safe', category: 'official-domain', text: 'SBI: your statement is ready. View it at https://sbi.co.in/statements' },
   { id: 'n02', label: 'safe', category: 'official-domain', text: 'HDFC Bank: scheduled maintenance on Sunday. Details at https://hdfcbank.com/notices' },
@@ -115,6 +125,14 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n37', label: 'safe', category: 'warning', text: 'Ungal SBI account debited towards Amazon pay. OTP yarukkum share pannadheenga.' },
   { id: 'n38', label: 'safe', category: 'official-domain', text: 'Microsoft: download the installer setup.msi from https://microsoft.com/download' },
   { id: 'n39', label: 'safe', category: 'payment-channel', text: 'Payment reminder: Rs 3,050 due. Pay via BHIM UPI or visit https://www.bharti.com/pay' },
+  { id: 'n41', label: 'safe', category: 'merchant-domain', text: 'SBI: Rs 1,499 debited from your account towards Amazon purchase. Order details https://amazon.in/orders' },
+  { id: 'n42', label: 'safe', category: 'merchant-domain', text: 'HDFC Bank: Rs 899 spent on your card at Swiggy. View order https://swiggy.com/orders' },
+  { id: 'n43', label: 'safe', category: 'everyday', text: 'Hey, I ordered shoes from Myntra yesterday, but this one on https://amazon.in/dp/123 looks better' },
+  { id: 'n44', label: 'safe', category: 'official-domain', text: 'TRAI: report spam calls on https://trai.gov.in or Sanchar Saathi app.' },
+  { id: 'n45', label: 'safe', category: 'warning', text: 'Sharing your OTP can empty your bank account. Never do it.' },
+  { id: 'n46', label: 'safe', category: 'warning', text: 'Sharing OTP is dangerous. Banks never ask for it.' },
+  { id: 'n47', label: 'safe', category: 'warning', text: "SBI awareness: fraudsters send messages like 'your account is blocked, share OTP at sbi-verify.xyz'. Never click such links. Report at https://sbi.co.in" },
+  { id: 'n48', label: 'safe', category: 'warning', text: 'By giving your PIN to strangers you risk losing money. Stay alert.' },
   { id: 'n40', label: 'safe', category: 'everyday', text: 'I ate an apple for lunch. Google it and send me the link please.' },
 ];
 
