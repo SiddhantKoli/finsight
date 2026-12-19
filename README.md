@@ -12,7 +12,7 @@ It extracts claims, cross-references them against an authoritative legal knowled
   - **SEBI**: Investment Advisers Regulations (2013/2020), PFUTP Regulations (2003 - pump & dump), Advertisement Code, and August 2024 Finfluencer Circular.
   - **IRDAI & CCPA**: Policyholders Protection Regulations and Dark Patterns Guidelines 2023 under Consumer Protection Act 2019.
 - **Regulatory Risk & Compliance Score (0–100)**: Transparent scoring model that audits wording against statutory prohibitions, penalties, and mandatory risk disclosures.
-- **Claim-vs-Proof Mismatch Check**: compares who a message claims to be (bank, government, company) against where its link actually lands after redirects, using a built-in official-domain registry. Flags OTP/PIN sharing, UPI collect approvals, APK installs and screen-share requests. Verdicts are only *High risk*, *Suspicious*, or *No red flag found* — never “safe”.
+- **Claim-vs-Proof Mismatch Check**: compares who a message claims to be (the primary sender claim) against where every link in it actually lands after redirects, using a built-in official-domain registry. An official decoy link does not cancel a fake one, and a domain hiding in a fake link's path, query or userinfo is not proof. Flags OTP/PIN sharing, UPI collect approvals, APK installs and screen-share requests. Verdicts are only *High risk*, *Suspicious*, or *No red flag found* — never “safe”.
 - **Screenshot, Text & URL Analysis**: Upload screenshots (processed with local OCR screening and Gemini Vision), paste text, or fetch public article URLs.
 - **Photo Brand Check**: for screenshots, the brand/logo wordmark read by OCR (with common OCR confusables normalised, e.g. "5BI" → SBI) is checked against the official-domain registry and the link in the screenshot. This is OCR-text matching, not logo image recognition.
 - **Report Button**: saves a checked message as a scam example on the user's device only (localStorage, exportable as JSON for the evaluation dataset) and links to the official reporting portal, cybercrime.gov.in (helpline 1930). The app does not report on the user's behalf.
@@ -33,7 +33,7 @@ Use Node.js 20 or newer.
 
 ## Evaluation
 
-Claim-vs-proof ablation on 48 synthetic scam and safe hard-negative messages: 89.6% accuracy combined, versus 77.1% message-only and 79.2% link-only. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
+Claim-vs-proof ablation on 48 synthetic scam and safe hard-negative messages: 91.7% accuracy combined, versus 79.2% message-only and 79.2% link-only. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
 
 ## Checks
 
