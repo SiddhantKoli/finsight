@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { detectFlags } from '@/lib/analysis/flags';
+import { analyseClaimVsProof } from '@/lib/analysis/claim-proof';
 import { extractClaimsLocally } from '@/lib/analysis/claims';
 import { mapRegulator, officialLinks } from '@/lib/regulators/registry';
 import { calculateScoreAndViolations } from '@/lib/analysis/scoring';
@@ -22,6 +23,8 @@ export function assembleReport(
   options: {
     claims?: Claims;
     sourceUrl?: string;
+    finalUrl?: string;
+    redirectChain?: string[];
     verifiedResults?: {
       score?: ReportScore;
       legalViolations?: LegalViolation[];
@@ -31,6 +34,7 @@ export function assembleReport(
 ): Report {
   const claims = claimSchema.parse(options.claims ?? extractClaimsLocally(text));
   const indicators = detectFlags(text);
+  const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain });
   const regulatory = mapRegulator(text, claims);
 
   const scoringResult = options.verifiedResults?.score
@@ -49,7 +53,7 @@ export function assembleReport(
   const assessment: Report['assessment'] =
     text.trim().length < 25
       ? 'Insufficient information'
-      : scoringResult.score.riskScore >= 45 || indicators.length
+      : scoringResult.score.riskScore >= 45 || indicators.length || claimProof.verdict !== 'No red flag found'
       ? 'Potential warning signs detected'
       : claims.investmentClaims.length
       ? 'Unable to verify important claims'
@@ -99,9 +103,10 @@ export function assembleReport(
     evidence: {
       supported: [],
       unverified: claims.investmentClaims.map((claim) => unverified(claim)).slice(0, 8),
-      inconsistent: [],
+      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`Message claims ${name}, but link proof domain (${claimProof.finalDomain ?? claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
     },
     checklist,
+    claimProof,
     sources,
     liveVerificationPerformed: Boolean(options.verifiedResults),
   } satisfies Report;
