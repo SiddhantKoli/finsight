@@ -750,6 +750,20 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
     // when there is no mismatched link (checked above) and the code is
     // present in the message next to the delivery wording.
     if (/\bdelivery\b/i.test(window) && /\b\d{4,6}\b/.test(window) && /\botp\b/i.test(window)) return true;
+    // Ride / home-service start code: the message itself supplies the
+    // code and names the driver/technician/professional who receives
+    // it to start the ride or service ("Share OTP 4829 with the
+    // driver to start your ride"). A scammer asking you to read out a
+    // bank OTP supplies no code and names an officer/agent instead,
+    // and a mismatched link cancels this courtesy (checked above).
+    if (
+      /\b\d{4,6}\b/.test(window) &&
+      /\b(?:driver|technician|professional|service partner|executive)\b/i.test(window) &&
+      /\b(?:start|begin)\b[^.!?]{0,30}\b(?:ride|trip|service|journey)\b|\b(?:ride|trip|service)\b[^.!?]{0,30}\b(?:start|begin)\b/i.test(window) &&
+      !/\b(?:officer|agent|bank|refund|account|verify|verification)\b/i.test(window)
+    ) {
+      return true;
+    }
   }
   if (action === 'Share Aadhaar / PAN / card documents') {
     // Uploading KYC documents inside the official app is the genuine

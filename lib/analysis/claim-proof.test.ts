@@ -597,3 +597,24 @@ describe('news-article links about a brand (overnight loop hour 5)', () => {
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('ride and home-service start codes (overnight loop hour 5)', () => {
+  it.each([
+    'Ola: your driver is arriving. Share OTP 4829 with the driver to start your ride.',
+    'Uber: share the PIN 1234 with your driver to start the trip.',
+    'Your technician is nearby. Share the start code OTP 7788 with the professional to begin service.',
+  ])('does not flag a supplied start code: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+
+  it.each([
+    // No code supplied: asking for the OTP is the scam.
+    'Ola driver verification: share the OTP with our officer to confirm your ride.',
+    // Officer/agent recipient is never the ride courtesy.
+    'Share OTP 4829 with our bank officer to start the verification.',
+    // A mismatched link cancels the courtesy.
+    'Ola: share OTP 4829 with the driver to start your ride. Details https://ola-verify.xyz',
+  ])('still flags OTP asks outside the courtesy: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+});
