@@ -17,7 +17,9 @@ export interface OfficialBrand {
  * iciciprulife.com, paytmbank.com, wa.me for WhatsApp).
  */
 export const officialRegistry: OfficialBrand[] = [
-  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'onlinesbi.sbi', 'sbicard.com', 'sbilife.co.in'] },
+  // onlinesbi.com is SBI's legacy net-banking domain, still seen in older
+  // genuine alerts (false positive on the Ushaar Indic external set).
+  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'onlinesbi.sbi', 'onlinesbi.com', 'sbicard.com', 'sbilife.co.in'] },
   { name: 'HDFC Bank', aliases: ['HDFC Securities', 'HDFC Life', 'HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfcsec.com', 'hdfclife.com'] },
   { name: 'ICICI Bank', aliases: ['ICICI Prudential Life', 'ICICI Prudential', 'ICICI Pru Life', 'ICICI Life', 'ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icicidirect.com', 'iciciprulife.com', 'icicilife.com'] },
   { name: 'Axis Bank', aliases: ['Axis Bank', 'Axis'], domains: ['axisbank.com'] },
@@ -34,7 +36,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'IRCTC', aliases: ['IRCTC'], domains: ['irctc.co.in'] },
   { name: 'India Post', aliases: ['India Post'], domains: ['indiapost.gov.in'] },
   { name: 'LIC', aliases: ['LIC', 'Life Insurance Corporation'], domains: ['licindia.in'] },
-  { name: 'Amazon India', aliases: ['Amazon'], domains: ['amazon.in', 'amazon.com'] },
+  { name: 'Amazon India', aliases: ['Amazon'], domains: ['amazon.in', 'amazon.com', 'amazon.jobs'] },
   { name: 'Flipkart', aliases: ['Flipkart'], domains: ['flipkart.com'] },
   { name: 'Paytm', aliases: ['Paytm Payments Bank', 'Paytm Bank', 'Paytm'], domains: ['paytm.com', 'paytmbank.com'] },
   { name: 'PhonePe', aliases: ['PhonePe'], domains: ['phonepe.com'] },
@@ -406,7 +408,10 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Approve a UPI collect / payment request',
     pattern:
-      /\b(?:approve|accept|confirm)\b[^.!?\n]{0,40}\b(?:upi|collect|payment request)\b|\bupi collect\b|\bscan\b[^.!?\n]{0,30}\bqr\b[^.!?\n]{0,40}\b(?:receive|refund|prize|cashback)\b/gi,
+      // Bare "collect" is not enough: "confirm the time to collect the
+      // cheque" is an everyday message, not a UPI collect request
+      // (false positive found on the Kavach/Ushaar real test sets).
+      /\b(?:approve|accept|confirm)\b[^.!?\n]{0,40}\b(?:upi|collect request|payment request)\b|\bupi collect\b|\bscan\b[^.!?\n]{0,30}\bqr\b[^.!?\n]{0,40}\b(?:receive|refund|prize|cashback)\b/gi,
     why: 'Approving a UPI collect request or scanning a QR to “receive” money can debit your account.',
   },
   {

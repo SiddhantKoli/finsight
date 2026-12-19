@@ -211,6 +211,12 @@ describe('danger negation on every match', () => {
     expect(analyseClaimVsProof('PhonePe: approve the UPI payment request in the PhonePe app. https://phonepe.com').dangerActions).toEqual([]);
     expect(analyseClaimVsProof('PhonePe: approve the UPI collect request to receive your refund. https://phonepe.com').dangerActions.map((d) => d.action)).toContain('Approve a UPI collect / payment request');
   });
+
+  it('collecting a cheque is not a UPI collect request', () => {
+    // False positive found on the Kavach/Ushaar real test sets.
+    expect(analyseClaimVsProof('Pls confirm the time to collect the cheque.').dangerActions).toEqual([]);
+    expect(analyseClaimVsProof('Please approve the collect request to receive your refund.').dangerActions.map((d) => d.action)).toContain('Approve a UPI collect / payment request');
+  });
 });
 
 describe('primary claim only and alias context gates', () => {
