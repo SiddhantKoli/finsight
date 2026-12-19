@@ -19,13 +19,46 @@ export interface OfficialBrand {
 export const officialRegistry: OfficialBrand[] = [
   // onlinesbi.com is SBI's legacy net-banking domain, still seen in older
   // genuine alerts (false positive on the Ushaar Indic external set).
-  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'onlinesbi.sbi', 'onlinesbi.com', 'sbicard.com', 'sbilife.co.in'] },
-  { name: 'HDFC Bank', aliases: ['HDFC Securities', 'HDFC Life', 'HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfcsec.com', 'hdfclife.com'] },
-  { name: 'ICICI Bank', aliases: ['ICICI Prudential Life', 'ICICI Prudential', 'ICICI Pru Life', 'ICICI Life', 'ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icicidirect.com', 'iciciprulife.com', 'icicilife.com'] },
-  { name: 'Axis Bank', aliases: ['Axis Bank', 'Axis'], domains: ['axisbank.com'] },
-  { name: 'Kotak Mahindra Bank', aliases: ['Kotak Securities', 'Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com', 'kotaksecurities.com'] },
-  { name: 'Punjab National Bank (PNB)', aliases: ['PNB', 'Punjab National Bank'], domains: ['pnbindia.in'] },
-  { name: 'Bank of Baroda', aliases: ['Bank of Baroda', 'BOB'], domains: ['bankofbaroda.in'] },
+  // Indian banks migrated to the RBI-mandated .bank.in namespace
+  // (deadline 31 Oct 2025); both legacy and .bank.in domains are listed
+  // so genuine new-domain alerts are not flagged as mismatches.
+  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'sbi.bank.in', 'onlinesbi.sbi', 'onlinesbi.com', 'sbicard.com', 'sbilife.co.in'] },
+  { name: 'HDFC Bank', aliases: ['HDFC Securities', 'HDFC Life', 'HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfc.bank.in', 'hdfcsec.com', 'hdfclife.com'] },
+  { name: 'ICICI Bank', aliases: ['ICICI Prudential Life', 'ICICI Prudential', 'ICICI Pru Life', 'ICICI Life', 'ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icici.bank.in', 'icicidirect.com', 'iciciprulife.com', 'icicilife.com'] },
+  { name: 'Axis Bank', aliases: ['Axis Bank', 'Axis'], domains: ['axisbank.com', 'axis.bank.in'] },
+  { name: 'Kotak Mahindra Bank', aliases: ['Kotak Securities', 'Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com', 'kotak.bank.in', 'kotaksecurities.com'] },
+  { name: 'Punjab National Bank (PNB)', aliases: ['PNB', 'Punjab National Bank'], domains: ['pnbindia.in', 'pnb.bank.in'] },
+  { name: 'Bank of Baroda', aliases: ['Bank of Baroda', 'BOB'], domains: ['bankofbaroda.in', 'bankofbaroda.bank.in'] },
+  { name: 'Canara Bank', aliases: ['Canara Bank', 'Canara'], domains: ['canarabank.com', 'canarabank.bank.in'] },
+  { name: 'Union Bank of India', aliases: ['Union Bank of India', 'Union Bank'], domains: ['unionbankofindia.co.in', 'unionbankofindia.bank.in'] },
+  { name: 'Bank of India', aliases: ['Bank of India', 'BOI'], domains: ['bankofindia.co.in', 'bankofindia.bank.in'] },
+  { name: 'Indian Bank', aliases: ['Indian Bank'], domains: ['indianbank.in', 'indianbank.bank.in'] },
+  { name: 'Central Bank of India', aliases: ['Central Bank of India'], domains: ['centralbankofindia.co.in', 'centralbank.bank.in'] },
+  { name: 'UCO Bank', aliases: ['UCO Bank', 'UCO'], domains: ['ucobank.com', 'uco.bank.in'] },
+  { name: 'Indian Overseas Bank (IOB)', aliases: ['Indian Overseas Bank', 'IOB'], domains: ['iob.in', 'iob.bank.in'] },
+  { name: 'Bank of Maharashtra', aliases: ['Bank of Maharashtra'], domains: ['bankofmaharashtra.in', 'bankofmaharashtra.bank.in'] },
+  { name: 'Punjab and Sind Bank', aliases: ['Punjab and Sind Bank', 'Punjab & Sind Bank'], domains: ['punjabandsindbank.co.in', 'punjabandsind.bank.in'] },
+  { name: 'IndusInd Bank', aliases: ['IndusInd Bank', 'IndusInd'], domains: ['indusind.com', 'indusind.bank.in'] },
+  { name: 'Yes Bank', aliases: ['Yes Bank', 'YES Bank'], domains: ['yesbank.in', 'yes.bank.in'] },
+  { name: 'IDFC First Bank', aliases: ['IDFC First Bank', 'IDFC FIRST', 'IDFC Bank', 'IDFC'], domains: ['idfcfirstbank.com', 'idfcfirst.bank.in'] },
+  { name: 'Federal Bank', aliases: ['Federal Bank'], domains: ['federalbank.co.in', 'federal.bank.in'] },
+  { name: 'IDBI Bank', aliases: ['IDBI Bank', 'IDBI'], domains: ['idbibank.in', 'idbi.bank.in'] },
+  { name: 'Bandhan Bank', aliases: ['Bandhan Bank', 'Bandhan'], domains: ['bandhanbank.com', 'bandhan.bank.in'] },
+  { name: 'RBL Bank', aliases: ['RBL Bank', 'RBL'], domains: ['rblbank.com', 'rbl.bank.in'] },
+  { name: 'AU Small Finance Bank', aliases: ['AU Small Finance Bank', 'AU Bank', 'AU SFB'], domains: ['aubank.in', 'au.bank.in'] },
+  { name: 'Karnataka Bank', aliases: ['Karnataka Bank'], domains: ['karnatakabank.com', 'karnatakabank.bank.in'] },
+  { name: 'Karur Vysya Bank', aliases: ['Karur Vysya Bank', 'KVB'], domains: ['kvb.co.in', 'kvb.bank.in'] },
+  { name: 'South Indian Bank', aliases: ['South Indian Bank', 'SIB'], domains: ['southindianbank.com', 'southindian.bank.in'] },
+  { name: 'City Union Bank', aliases: ['City Union Bank', 'CUB'], domains: ['cityunionbank.com', 'cub.bank.in'] },
+  { name: 'Jammu and Kashmir Bank', aliases: ['Jammu and Kashmir Bank', 'J&K Bank', 'JK Bank'], domains: ['jkbank.com', 'jkbank.bank.in'] },
+  { name: 'Bajaj Finance', aliases: ['Bajaj Finserv', 'Bajaj Finance'], domains: ['bajajfinserv.in', 'bajajfinance.in'] },
+  { name: 'Zerodha', aliases: ['Zerodha'], domains: ['zerodha.com'] },
+  { name: 'Groww', aliases: ['Groww'], domains: ['groww.in'] },
+  { name: 'Upstox', aliases: ['Upstox'], domains: ['upstox.com'] },
+  { name: 'Angel One', aliases: ['Angel One', 'Angel Broking'], domains: ['angelone.in'] },
+  { name: 'BHIM UPI', aliases: ['BHIM UPI', 'BHIM'], domains: ['bhimupi.org.in'] },
+  { name: 'Razorpay', aliases: ['Razorpay'], domains: ['razorpay.com'] },
+  { name: 'CRED', aliases: ['CRED'], domains: ['cred.club'] },
   { name: 'Reserve Bank of India (RBI)', aliases: ['RBI', 'Reserve Bank of India'], domains: ['rbi.org.in'] },
   { name: 'SEBI', aliases: ['SEBI'], domains: ['sebi.gov.in'] },
   { name: 'IRDAI', aliases: ['IRDAI'], domains: ['irdai.gov.in'] },
@@ -42,9 +75,40 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'PhonePe', aliases: ['PhonePe'], domains: ['phonepe.com'] },
   { name: 'WhatsApp', aliases: ['WhatsApp'], domains: ['whatsapp.com', 'wa.me'] },
   { name: 'Telegram', aliases: ['Telegram'], domains: ['telegram.org'] },
+  { name: 'DigiLocker', aliases: ['DigiLocker'], domains: ['digilocker.gov.in'] },
+  { name: 'PM-KISAN', aliases: ['PM-KISAN', 'PM Kisan', 'PMKISAN'], domains: ['pmkisan.gov.in'] },
+  { name: 'Ayushman Bharat (PM-JAY)', aliases: ['Ayushman Bharat', 'PM-JAY', 'PMJAY'], domains: ['pmjay.gov.in', 'nha.gov.in'] },
+  { name: 'GST Portal', aliases: ['GST Portal', 'GST'], domains: ['gst.gov.in'] },
+  { name: 'Ministry of Corporate Affairs (MCA)', aliases: ['Ministry of Corporate Affairs', 'MCA21', 'MCA'], domains: ['mca.gov.in'] },
+  { name: 'ESIC', aliases: ['ESIC', 'Employees State Insurance'], domains: ['esic.gov.in'] },
+  { name: 'Passport Seva', aliases: ['Passport Seva'], domains: ['passportindia.gov.in'] },
+  { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'], domains: ['parivahan.gov.in'] },
+  { name: 'Cyber Crime Portal', aliases: ['Cyber Crime Portal', 'cybercrime.gov.in'], domains: ['cybercrime.gov.in'] },
+  { name: 'TRAI', aliases: ['TRAI'], domains: ['trai.gov.in'] },
+  { name: 'e-Shram', aliases: ['e-Shram', 'eShram'], domains: ['eshram.gov.in'] },
+  { name: 'Meesho', aliases: ['Meesho'], domains: ['meesho.com'] },
+  { name: 'Myntra', aliases: ['Myntra'], domains: ['myntra.com'] },
+  { name: 'Swiggy', aliases: ['Swiggy'], domains: ['swiggy.com'] },
+  { name: 'Zomato', aliases: ['Zomato'], domains: ['zomato.com'] },
+  { name: 'Blinkit', aliases: ['Blinkit'], domains: ['blinkit.com'] },
+  { name: 'MakeMyTrip', aliases: ['MakeMyTrip'], domains: ['makemytrip.com'] },
+  { name: 'IndiGo', aliases: ['IndiGo'], domains: ['goindigo.in'] },
+  { name: 'Air India', aliases: ['Air India'], domains: ['airindia.com'] },
+  { name: 'MobiKwik', aliases: ['MobiKwik'], domains: ['mobikwik.com'] },
+  { name: 'BharatPe', aliases: ['BharatPe'], domains: ['bharatpe.com'] },
+  { name: 'Delhivery', aliases: ['Delhivery'], domains: ['delhivery.com'] },
+  { name: 'Blue Dart', aliases: ['Blue Dart', 'BlueDart'], domains: ['bluedart.com'] },
+  { name: 'DTDC', aliases: ['DTDC'], domains: ['dtdc.in'] },
+  { name: 'Jio', aliases: ['Reliance Jio', 'Jio'], domains: ['jio.com'] },
+  { name: 'Airtel', aliases: ['Airtel'], domains: ['airtel.in', 'airtel.com'] },
+  { name: 'BSNL', aliases: ['BSNL'], domains: ['bsnl.co.in'] },
+  { name: 'Election Commission of India (ECI)', aliases: ['Election Commission of India', 'Election Commission', 'ECI'], domains: ['eci.gov.in'] },
+  { name: 'UMANG', aliases: ['UMANG'], domains: ['umang.gov.in'] },
+  { name: 'NSE', aliases: ['National Stock Exchange', 'NSE'], domains: ['nseindia.com'] },
+  { name: 'BSE', aliases: ['Bombay Stock Exchange', 'BSE'], domains: ['bseindia.com'] },
 ];
 
-const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar']);
+const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar', 'TRAI']);
 
 /* ------------------------------------------------------------------ */
 /* URL extraction: parse links as links, never as loose domain text.   */
@@ -59,7 +123,7 @@ const bareTlds = [
   'site', 'online', 'live', 'app', 'me', 'co', 'support', 'ly', 'gl', 'gd',
   'cc', 'biz', 'us', 'uk', 'au', 'sg', 'ae', 'store', 'shop', 'vip', 'pro',
   'fun', 'icu', 'buzz', 'work', 'today', 'world', 'digital', 'finance',
-  'bank', 'insurance', 'money', 'example', 'sbi', 'gov', 'edu', 'int',
+  'bank', 'insurance', 'money', 'example', 'sbi', 'gov', 'edu', 'int', 'club',
 ];
 const hostLabel = String.raw`[a-z0-9](?:[a-z0-9-]*[a-z0-9])?`;
 const bareHost = String.raw`(?:${hostLabel}\.)+(?:${bareTlds.join('|')})`;
@@ -140,7 +204,11 @@ export function stripUrls(text: string): string {
 }
 
 const secondLevelSuffixes = new Set([
+  // bank.in / fin.in / insurance.in are RBI-regulated namespaces: the
+  // registrable domain is sbi.bank.in, never the shared "bank.in"
+  // (otherwise an HDFC claim linking to sbi.bank.in would "match").
   'co.in', 'gov.in', 'ac.in', 'org.in', 'net.in', 'res.in', 'firm.in', 'ind.in', 'gen.in', 'nic.in',
+  'bank.in', 'fin.in', 'insurance.in', 'npci.in',
   'co.uk', 'org.uk', 'ac.uk', 'com.au', 'net.au', 'org.au', 'com.sg', 'com.ae', 'co.nz',
   'com.br', 'co.jp', 'com.cn', 'co.za', 'github.io',
 ]);
@@ -220,6 +288,22 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
     // "x-axis", "axis of rotation" are not Axis Bank.
     if (/\b(?:x|y|z)[ -]?axis\b|\baxis of\b/i.test(window)) return false;
     return financeContext.test(window);
+  }
+  // Short acronyms that are also names/words need uppercase + finance
+  // context ("my friend Bhim", "cred" as slang, a "bandhan" ceremony).
+  if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'].includes(mention.alias)) {
+    return mention.matchedText === mention.matchedText.toUpperCase() &&
+      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration)\b/i.test(window));
+  }
+  if (['Canara', 'Bandhan', 'IndusInd'].includes(mention.alias)) {
+    return financeContext.test(window) || /\b(?:alert|notice|official|login|verify)\b/i.test(window);
+  }
+  if (mention.alias === 'Indian Bank') {
+    return /\b(?:alert|notice|branch|account|card|kyc|otp|official|login|verify)\b/i.test(window) &&
+      !/\b(?:an|any|every|a|the)\s+indian bank\s+(?:account|card)\b/i.test(window);
+  }
+  if (mention.alias === 'IndiGo') {
+    return /\b(?:flight|booking|pnr|ticket|boarding|refund|airline|check-in)\b/i.test(window);
   }
   if (mention.alias === 'Amazon') {
     // The rainforest is not Amazon India.
@@ -342,7 +426,7 @@ function editDistance(a: string, b: string): number {
 
 const fuzzyAcronyms: { brand: OfficialBrand; alias: string }[] = officialRegistry.flatMap((brand) =>
   brand.aliases
-    .filter((alias) => /^[A-Z]{3,}$/.test(alias) && alias !== 'BOB' && alias !== 'LIC')
+    .filter((alias) => /^[A-Z]{3,}$/.test(alias) && alias !== 'BOB' && alias !== 'LIC' && alias !== 'BOI' && alias !== 'NSE' && alias !== 'BSE')
     .map((alias) => ({ brand, alias })),
 );
 
@@ -425,6 +509,46 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
     pattern: /\b(?:anydesk|teamviewer|quicksupport|screen[ -]?shar\w*|remote access)\b/gi,
     why: 'Screen-sharing lets a stranger watch OTPs and operate your phone.',
   },
+  {
+    // Advance-fee: money first, promised thing after. A normal fee
+    // mention ("processing fee is Rs 500, deducted from the loan") has
+    // no pay-first-to-release framing and does not fire.
+    action: 'Pay a fee/deposit first to release money, a job or a prize',
+    pattern:
+      /\b(?:pay|deposit|transfer|send)\b[^.!?\n]{0,50}\b(?:processing fee|registration fee|joining fee|security deposit|advance fee|unlock fee|release fee|customs duty|clearance fee)\b[^.!?\n]{0,50}\b(?:first|before|to (?:release|unlock|receive|get|start|claim|activate))\b|\bpay\b[^.!?\n]{0,30}\b(?:first|in advance)\b[^.!?\n]{0,50}\b(?:loan|prize|job|refund|parcel|amount|salary)\b/gi,
+    why: 'Genuine loans, jobs and prizes do not ask you to pay a fee first to release them.',
+  },
+  {
+    // Digital-arrest script: isolation + secrecy + stay on the call.
+    action: 'Stay on the call / keep it secret (digital-arrest script)',
+    pattern:
+      /\b(?:do not|don't|dont|never)\s+(?:disconnect|hang up|cut the call)\b|\bstay on (?:the )?(?:call|line|video call)\b[^.!?\n]{0,40}\b(?:arrest|police|cbi|customs|investigation|case|officer)\b|\b(?:do not|don't|dont)\s+tell\s+(?:anyone|anybody|your family)\b|\bkeep (?:this|it) (?:secret|confidential)\b[^.!?\n]{0,40}\b(?:police|cbi|arrest|investigation|officer|case)\b|\bdigital arrest\b/gi,
+    why: 'No police or agency arrests you over a call or tells you to keep it secret from family.',
+  },
+  {
+    action: 'Transfer money to a “safe” / verification account',
+    pattern:
+      /\b(?:transfer|move|send|shift)\b[^.!?\n]{0,50}\b(?:safe account|verification account|security account|rbi account|government account|escrow account)\b/gi,
+    why: 'Banks and RBI never ask you to move money to a safe or verification account.',
+  },
+  {
+    action: 'Share Aadhaar / PAN / card documents',
+    pattern:
+      /\b(?:share|send|upload|whatsapp)\b[^.!?\n]{0,40}\b(?:aadhaar|aadhar|pan card|pan number|card photo|photo of (?:your )?(?:card|aadhaar|pan))\b/gi,
+    why: 'Identity documents sent to a stranger can be used to open accounts and loans in your name.',
+  },
+  {
+    // Call-forwarding codes divert your calls (and OTP calls) to a scammer.
+    action: 'Dial a call-forwarding code',
+    pattern: /\b(?:dial|press|enter|type)\b[^.!?\n]{0,30}(?:\*\*?21\*|\*#21#|\*401\*)/gi,
+    why: 'Call-forwarding codes divert your incoming calls, including bank verification calls, to a stranger.',
+  },
+  {
+    action: 'Pay by gift card / redeem code',
+    pattern:
+      /\b(?:pay|payment|send)\b[^.!?\n]{0,40}\b(?:gift card|google play (?:card|code)|itunes card|steam card|redeem code)\b|\bshare\b[^.!?\n]{0,30}\b(?:gift card|redeem) code\b/gi,
+    why: 'No bank, company or official takes payment in gift cards or redeem codes.',
+  },
 ];
 
 const bypassNegationPattern =
@@ -432,7 +556,7 @@ const bypassNegationPattern =
 
 const governingNegationPatterns: RegExp[] = [
   // never / do not / will not … (to) share|approve|install|ask …
-  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|batao|bhejo)\b/i,
+  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|pay|transfer|dial|disconnect|batao|bhejo)\b/i,
   // no one / bank staff / we … never|not … ask|call|request
   /\b(?:no one|nobody|no bank|bank staff|officials?|we|they|staff)\b[^,]{0,30}\b(?:never|not|won't|will not)\b[^,]{0,20}\b(?:ask|call|request)\b/i,
   /\b(?:no one|nobody|no bank|no official)\b[^,]{0,40}\b(?:ask|call|request)\b/i,
@@ -670,7 +794,13 @@ export function analyseClaimVsProof(
     // not hide a later instruction ("…share only with our officer").
     for (const match of dangerText.matchAll(rule.pattern)) {
       if (match.index === undefined) continue;
-      if (isNegatedDanger(dangerText, match.index, match[0])) continue;
+      if (rule.action.startsWith('Stay on the call')) {
+        // The instruction itself contains the negation ("do not
+        // disconnect"), so governing-negation logic would suppress the
+        // very script it must catch. Only awareness framing suppresses it.
+        const sentence = dangerText.slice(Math.max(0, match.index - 120), match.index + match[0].length + 60);
+        if (/\b(?:beware|never fall|scam alert|fraudsters? (?:may|will|can)|awareness|will never|no such thing|fake)\b/i.test(sentence)) continue;
+      } else if (isNegatedDanger(dangerText, match.index, match[0])) continue;
       if (isSoftenedDanger(rule.action, dangerText, match.index, match[0], dangerCtx)) continue;
       return [{ action: rule.action, why: rule.why, excerpt: match[0].slice(0, 160) }];
     }

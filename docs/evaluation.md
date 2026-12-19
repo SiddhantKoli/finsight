@@ -5,15 +5,17 @@ run with `npx vitest run lib/analysis/evaluation.test.ts`.
 
 ## Setup
 
-48 hand-written synthetic messages: 24 scams modelled on common Indian
-WhatsApp/SMS patterns and 24 safe hard negatives (genuine-style bank and
+64 hand-written synthetic messages: 32 scams modelled on common Indian
+WhatsApp/SMS patterns and 32 safe hard negatives (genuine-style bank and
 government messages, "never share your OTP" warnings, official-domain
 links, money-received notices). No real user messages are included.
 
 Three modes of the same deterministic check are compared (ablation):
 
 - **message-only**: flag only if a danger action is requested
-  (share OTP/PIN/CVV, approve UPI collect, install APK, screen-share).
+  (share OTP/PIN/CVV, approve UPI collect, install APK, screen-share,
+  advance fee, digital-arrest secrecy, safe-account transfer, sharing
+  Aadhaar/PAN documents, call-forwarding codes, gift-card payment).
 - **link-only**: flag only if the claimed brand's official domain does
   not match the link domain.
 - **claim-vs-proof**: flag if either signal fires (the shipped verdict).
@@ -25,18 +27,18 @@ evaluation; no live Gemini calls were made for these numbers.
 
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| message-only | 14 | 0 | 24 | 10 | 79.2% | 100.0% | 58.3% | 73.7% |
-| link-only | 14 | 0 | 24 | 10 | 79.2% | 100.0% | 58.3% | 73.7% |
-| claim-vs-proof | 20 | 0 | 24 | 4 | 91.7% | 100.0% | 83.3% | 90.9% |
+| message-only | 21 | 0 | 32 | 11 | 82.8% | 100.0% | 65.6% | 79.2% |
+| link-only | 18 | 0 | 32 | 14 | 78.1% | 100.0% | 56.3% | 72.0% |
+| claim-vs-proof | 29 | 0 | 32 | 3 | 95.3% | 100.0% | 90.6% | 95.1% |
 
-Combining both signals raises recall from 58.3% to 83.3% because
+Combining both signals raises recall from 65.6% to 90.6% because
 mismatch-only scams (fake domain, no danger request) and danger-only
 scams (OTP/UPI/APK request, no claimed brand) are each invisible to
 one of the single-signal modes.
 
 ## Errors, honestly
 
-- **False negatives (4):** investment/job/crypto/loan scams with no
+- **False negatives (3):** investment/job/crypto scams with no
   claimed registry brand, no link mismatch and no danger action
   (for example "guaranteed 30% monthly returns"). The claim-vs-proof
   check cannot see these; the app's regulatory wording score and
@@ -51,7 +53,7 @@ one of the single-signal modes.
   regression suite (`lib/analysis/claim-proof.test.ts`) covers phantom
   official domains inside fake links, official decoy links, negation
   bypasses ("do not delay, share OTP"), primary-claim selection and
-  fuzzy OCR brands; those cases are not part of the 48 above.
+  fuzzy OCR brands; those cases are not part of the 64 above.
 
 ## External public datasets (20 December 2026)
 
@@ -128,7 +130,7 @@ majority-class baseline on accuracy. Three structural reasons:
    37 and 85 messages keep a real domain. The proof half of
    claim-vs-proof cannot fire without a domain; 192 of 497 missed
    Kavach scams and 365 of 943 missed Ushaar scams had masked links.
-2. **Brands are mostly outside the registry.** The 23-brand registry
+2. **Brands are mostly outside the registry.** The then-23-brand registry
    is Indian banks/government/marketplaces; the real corpus is global
    smishing (NHS, DHL, Apple, US banks). Only 125/900 and 143/1,437
    messages claim a registry brand.
@@ -154,7 +156,7 @@ address in a genuine alert treated as a proof domain.
 
 ## Limits
 
-The 48-message set is small and written by the same author as the
+The 64-message set is small and written by the same author as the
 rules, so those numbers are an internal sanity check, not field
 accuracy. The external real sets fix the size problem but mask URLs,
 skew global, and their safe messages are mostly personal texts, not
@@ -163,3 +165,20 @@ not a field false-alarm rate. A paper-grade evaluation still needs
 real Indian messages with unmasked links, labelled by someone other
 than the rule author, plus a false-alarm rate on genuine
 bank/government traffic.
+
+## Overnight loop additions (20 December 2026, later)
+
+- Official registry expanded 23 → 84 brands: all major public/private
+  banks (with RBI-mandated `.bank.in` domains alongside legacy ones),
+  brokers, government scheme portals (DigiLocker, PM-KISAN, Ayushman
+  Bharat, GST, MCA, Passport Seva, Parivahan, ECI, TRAI), couriers,
+  commerce and travel brands. `bank.in`/`fin.in`/`insurance.in` are
+  treated as second-level suffixes so one bank's `.bank.in` domain can
+  never "match" another bank's claim.
+- Six new danger actions (advance fee, digital-arrest secrecy,
+  safe-account transfer, identity-document sharing, call-forwarding
+  codes, gift-card payment), each with negation/awareness handling.
+- Internal set grown 48 → 64 messages (32 scam / 32 safe); the loan
+  advance-fee case that was previously a false negative is now caught.
+  External-set numbers above predate this expansion and should be
+  re-run before quoting them against the 84-brand registry.

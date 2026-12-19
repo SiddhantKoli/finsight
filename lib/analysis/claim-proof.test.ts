@@ -303,3 +303,58 @@ describe('weak sender cues', () => {
     expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
   });
 });
+
+describe('expanded registry and .bank.in namespace', () => {
+  it.each([
+    ['Canara Bank: statement ready at https://canarabank.bank.in/statements', 'Canara Bank'],
+    ['Yes Bank: card alert, details at https://yes.bank.in/alerts', 'Yes Bank'],
+    ['Zerodha: contract note at https://zerodha.com/notes', 'Zerodha'],
+    ['DigiLocker: document issued, view at https://digilocker.gov.in', 'DigiLocker'],
+    ['PM-KISAN: instalment status at https://pmkisan.gov.in', 'PM-KISAN'],
+    ['SBI: statement ready at https://sbi.bank.in/statements', 'State Bank of India (SBI)'],
+  ])('matches genuine new-registry domain: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.matchedBrands).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it('another bank\'s .bank.in domain is still a mismatch, not a shared match', () => {
+    const result = analyseClaimVsProof('HDFC Bank alert: verify your account at https://sbi.bank.in/verify');
+    expect(result.mismatchedBrands).toContain('HDFC Bank');
+    expect(result.nonOfficialDomains).toContain('sbi.bank.in');
+  });
+
+  it('fake domain claiming a new-registry brand mismatches', () => {
+    expect(analyseClaimVsProof('Groww: KYC expired, update at https://groww-kyc.xyz/update').mismatchedBrands).toContain('Groww');
+    expect(analyseClaimVsProof('Ayushman Bharat: card ready, download at https://ayushman-card.click').mismatchedBrands).toContain('Ayushman Bharat (PM-JAY)');
+  });
+
+  it('ambiguous aliases need context: Bhim the person, cred slang', () => {
+    expect(analyseClaimVsProof('Bhim is coming for lunch tomorrow, bring the files.').claimedBrands).toEqual([]);
+    expect(analyseClaimVsProof('that video has no cred at all, ignore it').claimedBrands).toEqual([]);
+  });
+});
+
+describe('new danger actions', () => {
+  it.each([
+    ['Loan approved. Pay the processing fee first to release the amount.', 'Pay a fee/deposit first'],
+    ['CBI officer: you are under digital arrest, do not disconnect the call.', 'Stay on the call'],
+    ['Move your balance to the RBI safe account for verification.', 'Transfer money to a'],
+    ['WhatsApp your Aadhaar card photo to complete KYC.', 'Share Aadhaar'],
+    ['Dial **21*9876543210# to activate call protection.', 'Dial a call-forwarding code'],
+    ['Pay the penalty using a Google Play gift card and share the code.', 'Pay by gift card'],
+  ])('flags: %s', (text, actionStart) => {
+    const actions = analyseClaimVsProof(text).dangerActions.map((d) => d.action);
+    expect(actions.some((a) => a.startsWith(actionStart))).toBe(true);
+  });
+
+  it.each([
+    'HDFC Bank: the processing fee of Rs 500 will be deducted from your loan amount. Details at https://hdfc.bank.in',
+    'SBI awareness: never pay a processing fee first to release a loan. Report at https://sbi.bank.in',
+    'Beware of digital arrest scams: police will never arrest you over a video call.',
+    'Never share your Aadhaar card photo with anyone. UIDAI details: https://uidai.gov.in',
+    'Your parcel will be delivered tomorrow, please keep your phone reachable.',
+  ])('does not flag genuine/warning text: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+});
