@@ -26,8 +26,15 @@ const directSolicitationPattern =
  */
 export function stripAwarenessExamples(text: string): string {
   if (!hasAwarenessFraming(text)) return text;
-  // Quoted scam examples inside an awareness message.
-  let stripped = text.replace(/[“"][^“”"]{4,}[”"]|‘[^’]{4,}’/g, ' ');
+  // Quoted scam examples inside an awareness message. Single quotes
+  // count only when the opening quote follows space/colon/start and
+  // the segment contains a space, so contractions (don't, can't)
+  // never open a quoted segment.
+  let stripped = text
+    .replace(/[“"][^“”"]{4,}[”"]|‘[^’]{4,}’/g, ' ')
+    .replace(/(^|[\s:])'([^']{10,})'/g, (match, prefix, segment) =>
+      segment.includes(' ') ? `${prefix} ` : match,
+    );
   stripped = stripped
     .split(/(?<=[.!?\n])\s+/)
     .filter((sentence) => {

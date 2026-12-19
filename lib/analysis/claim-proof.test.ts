@@ -514,3 +514,60 @@ describe('external-set false positive fixes', () => {
     expect(result.mismatchedBrands).toContain('BHIM UPI');
   });
 });
+
+describe('merchant-domain and casual-mention precision (overnight loop hour 3)', () => {
+  it.each([
+    'SBI: Rs 1,499 debited from your account towards Amazon purchase. Order details https://amazon.in/orders',
+    'HDFC Bank: Rs 899 spent on your card at Swiggy. View order https://swiggy.com/orders',
+    'Hey, I ordered shoes from Myntra yesterday, but this one on https://amazon.in/dp/123 looks better',
+    'TRAI: report spam calls on https://trai.gov.in or Sanchar Saathi app.',
+  ])('does not flag genuine merchant/casual text: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    'SBI alert: verify your Amazon refund by sharing OTP at https://amazon.in/refund',
+    'SBI: your account blocked. Verify at https://amazon.in/verify and share OTP',
+    'Myntra: claim refund at https://amazon.in/claim',
+    'SBI: Rs 1,499 debited towards Amazon purchase. Verify at https://amazon-verify.xyz/orders',
+  ])('action framing or a fake merchant domain still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
+
+describe('OTP gerund instructions vs gerund warnings', () => {
+  it.each([
+    'Verify your refund by sharing the OTP with our officer.',
+    'Complete verification by telling us the OTP you received.',
+  ])('flags gerund instruction: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+
+  it.each([
+    'Sharing your OTP can empty your bank account. Never do it.',
+    'Sharing OTP is dangerous. Banks never ask for it.',
+    'By giving your PIN to strangers you risk losing money. Stay alert.',
+    'Avoid sharing your OTP with anyone.',
+  ])('does not flag gerund warning: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+});
+
+describe('awareness messages quoting a fake domain', () => {
+  it('quoted fake domain with official link and click warning is not a mismatch', () => {
+    const result = analyseClaimVsProof(
+      "SBI awareness: fraudsters send messages like 'your account is blocked, share OTP at sbi-verify.xyz'. Never click such links. Report at https://sbi.co.in",
+    );
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.dangerActions).toEqual([]);
+  });
+
+  it.each([
+    "SBI awareness: fraudsters send 'share OTP at sbi-verify.xyz'. Never click such links.",
+    'SBI awareness: never click https://sbi-verify.xyz, report at https://sbi.co.in',
+  ])('quote without official link, or unquoted fake link, still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});

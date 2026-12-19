@@ -332,7 +332,7 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   // context ("my friend Bhim", "cred" as slang, a "bandhan" ceremony).
   if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG', 'DHL', 'NSDL', 'CDSL', 'NHAI'].includes(mention.alias)) {
     return mention.matchedText === mention.matchedText.toUpperCase() &&
-      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration|voter|election|demat|trading|parcel|courier|delivery|track|bill|broadband|sim|certificate|document|service|application)\b/i.test(window));
+      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration|voter|election|demat|trading|parcel|courier|delivery|track|bill|broadband|sim|certificate|document|service|application|spam|telecom|dnd|unsolicited|report)\b/i.test(window));
   }
   if (['Canara', 'Bandhan', 'IndusInd'].includes(mention.alias)) {
     return financeContext.test(window) || /\b(?:alert|notice|official|login|verify)\b/i.test(window);
@@ -541,7 +541,7 @@ export function detectPhotoBrands(ocrText: string): BrandMention[] {
 /* Danger actions, with negation checked on every match.              */
 /* ------------------------------------------------------------------ */
 
-const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
+const otpVerb = String.raw`(?:share|sharing|send|sending|tell|telling|give|giving|provide|providing|confirm|enter|read out|ask(?:\s+for)?|asking(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
 const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|one[- ]time (?:password|code|pin)|verification code|security code|sms code|authentication code|card number)`;
 
 const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
@@ -708,6 +708,16 @@ function isNegatedDanger(text: string, matchIndex: number, matchText: string): b
   // (do not share with anyone), "OTP share cheyyakandi / cheppakandi".
   if (/\b(?:otp|pin|cvv|password)\b[^.!?,]{0,50}\b(?:pannadheenga|pannatheenga|pannadha|pannathe|seyyadheenga|cheyyakandi|cheppakandi|ivvakandi)\b/i.test(hinglishWindow)) return true;
   if (/\b(?:share|send|tell)\b[^.!?,]{0,30}\b(?:pannadheenga|pannatheenga|cheyyakandi|cheppakandi)\b/i.test(hinglishWindow)) return true;
+  // Gerund warnings describe the consequence, they do not instruct:
+  // "Sharing your OTP can empty your account", "Sharing OTP is
+  // dangerous", "By giving your PIN to strangers you risk losing
+  // money". A gerund instruction names its recipient instead ("by
+  // sharing the OTP with our officer"), which cancels this courtesy.
+  if (/^(?:sharing|sending|telling|giving|providing)\b/i.test(matchText)) {
+    const sentenceAfter = after.split(/[.!?\n]/)[0];
+    const recipient = /\b(?:with|to)\s+(?:us|me|our\s+(?:officer|team|agent|staff))\b/i.test(`${matchText} ${after.slice(0, 40)}`);
+    if (!recipient && /\b(?:can|may|will|risk|dangerous|unsafe|lose|losing|empty|fraud|scam)\b/i.test(sentenceAfter)) return true;
+  }
   return false;
 }
 
@@ -891,10 +901,66 @@ export function analyseClaimVsProof(
   if (primary && proofDomains.length > 0) {
     const official = primary.brand.domains.map(registrableDomain);
     nonOfficialDomains = proofDomains.filter((d) => !official.includes(d));
+    // Merchant-domain courtesy (precision): a genuine bank debit alert
+    // linking to the merchant ("SBI: Rs 1,499 debited towards Amazon
+    // purchase. Order details amazon.in/orders"), or a casual brand
+    // mention next to a genuine link to another known brand, is not a
+    // claim-vs-proof mismatch — the link really is that other brand's
+    // official domain. This was the remaining false-positive class on
+    // the Ushaar Indic external set. The courtesy is narrow: text
+    // source only, the domain must be official for another registry
+    // brand, there must be transaction context for that merchant (or
+    // only a weak, non-sender primary mention), and any action framing
+    // (verify / login / claim / blocked / refund / share …) cancels it,
+    // so "SBI alert: verify your Amazon refund at amazon.in" and
+    // "Myntra: claim refund at amazon.in" still mismatch.
+    if (source === 'text' && nonOfficialDomains.length > 0) {
+      const strippedText = stripUrls(brandText);
+      const actionFraming =
+        /\b(?:verify|login|log in|sign in|update|claim|blocked|expir\w*|kyc|password|share|enter|approve|refund|prize|won|urgent|otp|pin|cvv)\b/i.test(strippedText);
+      if (!actionFraming) {
+        const weakPrimary = senderScore(primary, strippedText, mentions) < 40;
+        nonOfficialDomains = nonOfficialDomains.filter((domain) => {
+          const owner = officialRegistry.find(
+            (b) => b.name !== primary?.brand.name && b.domains.map(registrableDomain).includes(domain),
+          );
+          if (!owner) return true;
+          if (weakPrimary) return false;
+          const merchantMention = mentions.find((m) => m.brand.name === owner.name);
+          if (!merchantMention) return true;
+          const around = strippedText.slice(
+            Math.max(0, merchantMention.index - 70),
+            merchantMention.index + merchantMention.matchedText.length + 40,
+          );
+          const transactionContext =
+            /\b(?:debited|spent|purchase|purchased|ordered|order|paid|payment|transaction|txn|credited|towards|at|from)\b/i.test(around);
+          return !transactionContext;
+        });
+      }
+    }
+    // Awareness messages quote the fake domain they warn about
+    // ("fraudsters send 'share OTP at sbi-verify.xyz'. Never click.
+    // Report at sbi.co.in"). A quoted non-official domain is exempt
+    // only when the message also carries the claimed brand's official
+    // domain and an explicit never/do-not-click warning; an unquoted
+    // fake link, or a quote with no official link, still mismatches.
+    if (source === 'text' && nonOfficialDomains.length > 0 && hasAwarenessFraming(text)) {
+      const hasOfficialProof = proofDomains.some((d) => official.includes(d));
+      const clickWarning = /\b(?:never|do not|don't|dont)\s+(?:click|open|visit)\b/i.test(text);
+      if (hasOfficialProof && clickWarning) {
+        const quoted = [...text.matchAll(/['"“‘]([^'"”’]{4,})['"”’]/g)].map((m) => m[1].toLowerCase());
+        nonOfficialDomains = nonOfficialDomains.filter(
+          (domain) => !quoted.some((segment) => segment.includes(domain)),
+        );
+      }
+    }
     // An official decoy link does not cancel a fake one: any non-official
-    // proof link for the claimed brand is a mismatch.
+    // proof link for the claimed brand is a mismatch. A merchant-domain
+    // courtesy above is neither a mismatch nor a match for the claimed
+    // brand, so matchedBrands only fires when every proof domain really
+    // is official for the primary brand.
     if (nonOfficialDomains.length > 0) mismatchedBrands.push(primary.brand.name);
-    else matchedBrands.push(primary.brand.name);
+    else if (proofDomains.every((d) => official.includes(d))) matchedBrands.push(primary.brand.name);
   }
 
   // Danger phrases in a screenshot come through OCR too ("share 0TP").
