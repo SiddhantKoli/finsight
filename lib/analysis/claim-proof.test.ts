@@ -536,3 +536,21 @@ describe('merchant-domain and casual-mention precision (overnight loop hour 3)',
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('OTP gerund instructions vs gerund warnings', () => {
+  it.each([
+    'Verify your refund by sharing the OTP with our officer.',
+    'Complete verification by telling us the OTP you received.',
+  ])('flags gerund instruction: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+
+  it.each([
+    'Sharing your OTP can empty your bank account. Never do it.',
+    'Sharing OTP is dangerous. Banks never ask for it.',
+    'By giving your PIN to strangers you risk losing money. Stay alert.',
+    'Avoid sharing your OTP with anyone.',
+  ])('does not flag gerund warning: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+});

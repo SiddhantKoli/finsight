@@ -541,7 +541,7 @@ export function detectPhotoBrands(ocrText: string): BrandMention[] {
 /* Danger actions, with negation checked on every match.              */
 /* ------------------------------------------------------------------ */
 
-const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
+const otpVerb = String.raw`(?:share|sharing|send|sending|tell|telling|give|giving|provide|providing|confirm|enter|read out|ask(?:\s+for)?|asking(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
 const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|one[- ]time (?:password|code|pin)|verification code|security code|sms code|authentication code|card number)`;
 
 const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
@@ -708,6 +708,16 @@ function isNegatedDanger(text: string, matchIndex: number, matchText: string): b
   // (do not share with anyone), "OTP share cheyyakandi / cheppakandi".
   if (/\b(?:otp|pin|cvv|password)\b[^.!?,]{0,50}\b(?:pannadheenga|pannatheenga|pannadha|pannathe|seyyadheenga|cheyyakandi|cheppakandi|ivvakandi)\b/i.test(hinglishWindow)) return true;
   if (/\b(?:share|send|tell)\b[^.!?,]{0,30}\b(?:pannadheenga|pannatheenga|cheyyakandi|cheppakandi)\b/i.test(hinglishWindow)) return true;
+  // Gerund warnings describe the consequence, they do not instruct:
+  // "Sharing your OTP can empty your account", "Sharing OTP is
+  // dangerous", "By giving your PIN to strangers you risk losing
+  // money". A gerund instruction names its recipient instead ("by
+  // sharing the OTP with our officer"), which cancels this courtesy.
+  if (/^(?:sharing|sending|telling|giving|providing)\b/i.test(matchText)) {
+    const sentenceAfter = after.split(/[.!?\n]/)[0];
+    const recipient = /\b(?:with|to)\s+(?:us|me|our\s+(?:officer|team|agent|staff))\b/i.test(`${matchText} ${after.slice(0, 40)}`);
+    if (!recipient && /\b(?:can|may|will|risk|dangerous|unsafe|lose|losing|empty|fraud|scam)\b/i.test(sentenceAfter)) return true;
+  }
   return false;
 }
 
