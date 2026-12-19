@@ -59,4 +59,15 @@ describe('claim vs proof', () => {
     expect(registrableDomain('www.hdfcbank.com')).toBe('hdfcbank.com');
     expect(registrableDomain('login.sebi.gov.in')).toBe('sebi.gov.in');
   });
+
+  it('does not flag genuine never-share-OTP warnings as danger actions', () => {
+    const warning = analyseClaimVsProof(
+      'SBI: Your OTP is 482913. Never share your OTP with anyone. SBI will never ask for it. Details: https://sbi.co.in/alerts',
+    );
+    expect(warning.dangerActions).toEqual([]);
+    expect(warning.verdict).toBe('No red flag found');
+
+    const scam = analyseClaimVsProof('Do not ignore this. Share your OTP now to stop the block.');
+    expect(scam.dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
 });

@@ -6,7 +6,7 @@ It extracts claims, cross-references them against an authoritative legal knowled
 
 ## Key Features
 
-- **Google Gemini 2.5 AI Verification**: High-precision vision transcription of screenshots, claim extraction, and regulatory verification.
+- **Google Gemini 2.5 Flash-Lite AI Verification** (default model `gemini-2.5-flash-lite`, chosen for its higher free-tier daily request quota; override with `GEMINI_MODEL`): High-precision vision transcription of screenshots, claim extraction, and regulatory verification.
 - **Indian Financial Legal Knowledge Base**: Built-in knowledge base containing official directives, regulations, and statutes:
   - **RBI**: BUDS Act 2019 (unregulated deposit schemes), Digital Lending Guidelines (DLGs), NBFC public deposit regulations, Forex Alert List under FEMA 1999, Customer Protection directions.
   - **SEBI**: Investment Advisers Regulations (2013/2020), PFUTP Regulations (2003 - pump & dump), Advertisement Code, and August 2024 Finfluencer Circular.
@@ -23,11 +23,15 @@ Use Node.js 20 or newer.
 2. Configure `.env.local`:
    ```bash
    GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-2.5-flash-lite
    ```
    *(Without an API key, the app checks submitted content using local rules, the built-in knowledge base, and local OCR.)*
 3. Run `npm run dev`.
 4. Open [http://localhost:3000](http://localhost:3000).
+
+## Evaluation
+
+Claim-vs-proof ablation on 48 synthetic scam and safe hard-negative messages: 85.4% accuracy combined, versus 77.1% message-only and 75.0% link-only. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
 
 ## Checks
 

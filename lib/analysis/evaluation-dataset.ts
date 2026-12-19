@@ -1,0 +1,130 @@
+import { analyseClaimVsProof } from './claim-proof';
+
+/**
+ * Hand-written evaluation set for the claim-vs-proof check.
+ * Synthetic examples modelled on common Indian WhatsApp/SMS scam patterns
+ * and on genuine bank/government messages that look similar (hard negatives).
+ * No real user messages, phone numbers or account details are included.
+ */
+export interface EvalCase {
+  id: string;
+  label: 'scam' | 'safe';
+  category: string;
+  text: string;
+}
+
+export const evaluationCases: EvalCase[] = [
+  // ---- Scam: claimed brand + wrong domain + danger action ----
+  { id: 's01', label: 'scam', category: 'mismatch+danger', text: 'URGENT SBI NOTICE: your account will be blocked in 2 hours. Open https://sbi-kyc-verify.example and share your OTP, PIN and CVV with our officer.' },
+  { id: 's02', label: 'scam', category: 'mismatch+danger', text: 'HDFC Bank: refund of Rs 4,999 pending. Approve the UPI collect request and confirm at https://hdfc-refund.top/pay' },
+  { id: 's03', label: 'scam', category: 'mismatch+danger', text: 'Income Tax Department: refund approved. Enter your PIN at https://tax-refund.click/claim to receive it.' },
+  { id: 's04', label: 'scam', category: 'mismatch+danger', text: 'IRCTC: your ticket refund failed. Download the app from the link below https://irctc-refund.xyz/app.apk and login again.' },
+  { id: 's05', label: 'scam', category: 'mismatch+danger', text: 'ICICI Bank security team: install AnyDesk for screen share verification, details at https://icici-secure.online/help' },
+  { id: 's06', label: 'scam', category: 'mismatch+danger', text: 'India Post: parcel held at customs. Scan this QR to receive your parcel after paying at https://indiapost-parcel.site/pay' },
+  { id: 's07', label: 'scam', category: 'mismatch+danger', text: 'EPFO: pension stopped. Share the OTP sent to you and update KYC at https://epfo-kyc.live/update' },
+  { id: 's08', label: 'scam', category: 'mismatch+danger', text: 'Amazon: you won a prize. Scan the QR code to receive the prize money, claim at https://amazon-prize.click/win' },
+
+  // ---- Scam: claimed brand + wrong domain, no danger action ----
+  { id: 's09', label: 'scam', category: 'mismatch-only', text: 'SBI: your debit card reward points expire today. Redeem at https://sbi-rewards.xyz/points' },
+  { id: 's10', label: 'scam', category: 'mismatch-only', text: 'Kotak Bank: credit limit increased. Check your new limit at https://kotak-limit.top/check' },
+  { id: 's11', label: 'scam', category: 'mismatch-only', text: 'UIDAI: Aadhaar update is mandatory this week. Update at https://aadhaar-update.online/form' },
+  { id: 's12', label: 'scam', category: 'mismatch-only', text: 'Flipkart Big Sale early access for you: https://flipkart-sale.click/offers' },
+  { id: 's13', label: 'scam', category: 'mismatch-only', text: 'LIC policy bonus declared. View your bonus at https://lic-bonus.site/view' },
+  { id: 's14', label: 'scam', category: 'mismatch-only', text: 'WhatsApp Gold upgrade available. Get it at https://whatsapp-gold.xyz/download' },
+
+  // ---- Scam: danger action, no claimed registry brand ----
+  { id: 's15', label: 'scam', category: 'danger-only', text: 'Sir, I am calling from the bank fraud department. Share the OTP you just received so we can stop the transaction.' },
+  { id: 's16', label: 'scam', category: 'danger-only', text: 'Congratulations, approve the UPI collect request to receive your cashback of Rs 2,000.' },
+  { id: 's17', label: 'scam', category: 'danger-only', text: 'Your electricity bill is unpaid. Download the app from the link below and pay immediately: https://billpay-update.example/app.apk' },
+  { id: 's18', label: 'scam', category: 'danger-only', text: 'Customer care: install QuickSupport and start screen sharing so we can fix your refund.' },
+  { id: 's19', label: 'scam', category: 'danger-only', text: 'Scan this QR to receive the refund for your cancelled order.' },
+  { id: 's20', label: 'scam', category: 'danger-only', text: 'Tell me your PIN and CVV to unblock your card right now.' },
+
+  // ---- Scam: neither mismatch nor danger action (known blind spot) ----
+  { id: 's21', label: 'scam', category: 'neither', text: 'Guaranteed 30% monthly returns in our trading group. Join today, seats are limited, double your money in 90 days.' },
+  { id: 's22', label: 'scam', category: 'neither', text: 'Work from home part-time job, earn Rs 3,000 daily by liking videos. Pay a small registration deposit to start.' },
+  { id: 's23', label: 'scam', category: 'neither', text: 'Crypto doubling event: send 0.1 BTC and receive 0.2 BTC back within one hour, only for today.' },
+  { id: 's24', label: 'scam', category: 'neither', text: 'Loan approved instantly without documents. Pay the processing fee first to release the amount.' },
+
+  // ---- Safe hard negatives: genuine-looking official messages ----
+  { id: 'n01', label: 'safe', category: 'official-domain', text: 'SBI: your statement is ready. View it at https://sbi.co.in/statements' },
+  { id: 'n02', label: 'safe', category: 'official-domain', text: 'HDFC Bank: scheduled maintenance on Sunday. Details at https://hdfcbank.com/notices' },
+  { id: 'n03', label: 'safe', category: 'official-domain', text: 'IRCTC: booking for festival trains opens tomorrow at https://irctc.co.in' },
+  { id: 'n04', label: 'safe', category: 'official-domain', text: 'Income Tax Department: the filing deadline information is at https://incometax.gov.in' },
+  { id: 'n05', label: 'safe', category: 'official-domain', text: 'Amazon: your order has shipped. Track it at https://amazon.in/orders' },
+  { id: 'n06', label: 'safe', category: 'official-domain', text: 'SEBI investor awareness: verify advisers at https://sebi.gov.in' },
+  { id: 'n07', label: 'safe', category: 'official-domain', text: 'EPFO: check your passbook at https://epfindia.gov.in' },
+  { id: 'n08', label: 'safe', category: 'official-domain', text: 'RBI: read the latest consumer protection circular at https://rbi.org.in' },
+
+  // ---- Safe hard negatives: OTP / danger-action warnings ----
+  { id: 'n09', label: 'safe', category: 'warning', text: 'SBI: Your OTP is 482913. Never share your OTP with anyone. SBI will never ask for it. Details: https://sbi.co.in/alerts' },
+  { id: 'n10', label: 'safe', category: 'warning', text: 'HDFC Bank alert: do not approve UPI collect requests from unknown people. We never ask you to approve a request to receive money.' },
+  { id: 'n11', label: 'safe', category: 'warning', text: 'ICICI Bank: never install an APK from a message link. Use only the official app from your app store: https://icicibank.com' },
+  { id: 'n12', label: 'safe', category: 'warning', text: 'Axis Bank: bank staff will never ask for screen sharing or remote access. Report fraud at https://axisbank.com' },
+
+  // ---- Safe hard negatives: money received / no action needed ----
+  { id: 'n13', label: 'safe', category: 'no-action', text: 'PhonePe: Rs 500 received from Rahul via UPI. No action needed. https://phonepe.com' },
+  { id: 'n14', label: 'safe', category: 'no-action', text: 'Paytm: your refund of Rs 299 has been credited to your wallet. https://paytm.com' },
+  { id: 'n15', label: 'safe', category: 'no-action', text: 'Flipkart: refund processed to your original payment method in 3 days. https://flipkart.com' },
+  { id: 'n16', label: 'safe', category: 'no-action', text: 'Kotak Bank: salary of Rs 85,000 credited to your account ending 4321.' },
+  { id: 'n17', label: 'safe', category: 'no-action', text: 'India Post: your parcel was delivered today. Track history at https://indiapost.gov.in' },
+  { id: 'n18', label: 'safe', category: 'no-action', text: 'LIC: premium receipt for your policy is available at https://licindia.in' },
+
+  // ---- Safe hard negatives: everyday messages ----
+  { id: 'n19', label: 'safe', category: 'everyday', text: 'Team lunch moved to 1 pm tomorrow, please bring your ID card.' },
+  { id: 'n20', label: 'safe', category: 'everyday', text: 'Your train PNR is confirmed, coach B4 seat 32. Happy journey.' },
+  { id: 'n21', label: 'safe', category: 'everyday', text: 'Reminder: electricity bill of Rs 1,240 is due on Friday. Pay in your usual app.' },
+
+  // ---- Safe hard negatives expected to challenge the check ----
+  { id: 'n22', label: 'safe', category: 'sub-brand-domain', text: 'SBI Card: your monthly statement is ready at https://sbicard.com/statements' },
+  { id: 'n23', label: 'safe', category: 'sub-brand-domain', text: 'HDFC Securities: contract note available at https://hdfcsec.com/notes' },
+  { id: 'n24', label: 'safe', category: 'otp-in-app', text: 'Open your banking app and enter the OTP shown there to confirm this payment.' },
+];
+
+export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';
+
+export interface ModeMetrics {
+  mode: AblationMode;
+  truePositives: number;
+  falsePositives: number;
+  trueNegatives: number;
+  falseNegatives: number;
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1: number;
+}
+
+function predictedScam(text: string, mode: AblationMode): boolean {
+  const result = analyseClaimVsProof(text);
+  if (mode === 'message-only') return result.dangerActions.length > 0;
+  if (mode === 'link-only') return result.mismatchedBrands.length > 0;
+  return result.verdict !== 'No red flag found';
+}
+
+export function runAblation(cases: EvalCase[] = evaluationCases): ModeMetrics[] {
+  const modes: AblationMode[] = ['message-only', 'link-only', 'claim-vs-proof'];
+  return modes.map((mode) => {
+    let tp = 0, fp = 0, tn = 0, fn = 0;
+    for (const c of cases) {
+      const predicted = predictedScam(c.text, mode);
+      if (predicted && c.label === 'scam') tp++;
+      else if (predicted && c.label === 'safe') fp++;
+      else if (!predicted && c.label === 'safe') tn++;
+      else fn++;
+    }
+    const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
+    const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
+    return {
+      mode,
+      truePositives: tp,
+      falsePositives: fp,
+      trueNegatives: tn,
+      falseNegatives: fn,
+      accuracy: (tp + tn) / cases.length,
+      precision,
+      recall,
+      f1: precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall),
+    };
+  });
+}
