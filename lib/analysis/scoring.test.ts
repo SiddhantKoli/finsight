@@ -41,3 +41,45 @@ describe('regulatory scoring and violation detection', () => {
     expect(result.score.riskScore).toBe(0);
   });
 });
+
+describe('scoring false positives', () => {
+  const scoreOf = (text: string) => calculateScoreAndViolations(text, extractClaimsLocally(text));
+
+  it('does not flag an FD describing its fixed interest', () => {
+    const result = scoreOf('SBI FD offers fixed returns of 7.1% a year for a 2 year fixed deposit. Interest is paid quarterly.');
+    expect(result.score.riskScore).toBeLessThan(20);
+    expect(result.legalViolations).toEqual([]);
+    expect(result.score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('pass');
+  });
+
+  it('still flags a deposit wrapper promising monthly doubling returns', () => {
+    const result = scoreOf('Our FD scheme gives guaranteed 30% monthly returns, double your money. Send joining fee to my personal UPI ID.');
+    expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+  });
+
+  it('bare call is not investment advice', () => {
+    const result = scoreOf('If you lost money, call 1930 immediately or call us on the helpline. Do not share your OTP with anyone who calls you.');
+    expect(result.score.breakdown.find((b) => b.category === 'Regulatory Licensing & Registration')?.status).toBe('pass');
+    expect(result.score.riskScore).toBeLessThan(20);
+  });
+
+  it('still flags a trading call without registration', () => {
+    const result = scoreOf('Bank Nifty trading call: buy call options, target price 52000. Join our group today for stock tips.');
+    expect(result.score.breakdown.find((b) => b.category === 'Regulatory Licensing & Registration')?.status).toBe('fail');
+  });
+
+  it('does not score a SEBI awareness message quoting a scam with a matched official link', () => {
+    const result = scoreOf(
+      'SEBI investor awareness: scammers promise guaranteed returns and ask you to send money to a personal UPI ID. Guaranteed returns are a red flag. Never send money to a personal UPI. Verify advisers at https://sebi.gov.in',
+    );
+    expect(result.score.riskScore).toBeLessThan(20);
+    expect(result.legalViolations).toEqual([]);
+  });
+
+  it('an awareness label does not clean a message whose link mismatches', () => {
+    const result = scoreOf(
+      'SEBI awareness: guaranteed returns for everyone, send joining fee to my personal UPI ID. Verify at https://sebi-verify.xyz',
+    );
+    expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+  });
+});

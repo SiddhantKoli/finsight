@@ -11,3 +11,15 @@ describe('risk indicator detection', () => {
     expect(detectFlags('Stocks can fall in value. Read the risk disclosure before deciding.')).toEqual([]);
   });
 });
+
+describe('flag false positives', () => {
+  it('does not flag FD fixed interest or an awareness quote with a matched official link', () => {
+    expect(detectFlags('HDFC Bank FD: fixed returns of 7% a year on a fixed deposit.').map((f) => f.title)).not.toContain('Guaranteed returns');
+    const awareness = detectFlags(
+      'SEBI awareness: scammers say "guaranteed returns, send money to my personal UPI ID, limited slots". Verify at https://sebi.gov.in',
+    );
+    expect(awareness.map((f) => f.title)).not.toEqual(
+      expect.arrayContaining(['Guaranteed returns', 'Personal payment request', 'Pressure to act quickly']),
+    );
+  });
+});
