@@ -18,6 +18,72 @@ import {
 const interpretation = (text: string): Statement => ({ text, label: 'Analysis' });
 const unverified = (text: string): Statement => ({ text, label: 'Unverified claim' });
 
+type ClaimProof = ReturnType<typeof analyseClaimVsProof>;
+
+/**
+ * Hard claim-vs-proof evidence must drive the headline score. Regulatory
+ * wording checks (and any AI score) can miss a plain bank-impersonation
+ * message, so a mismatch / dangerous action sets a floor they cannot
+ * undercut — e.g. "SBI … share OTP/PIN/CVV … fake domain" is critical,
+ * never Low Risk 0/100.
+ */
+export function claimProofRiskFloor(claimProof: ClaimProof): number {
+  const mismatch = claimProof.mismatchedBrands.length > 0;
+  const dangers = claimProof.dangerActions.length;
+  if (mismatch && dangers > 0) return 90;
+  if (dangers >= 2) return 85;
+  if (dangers === 1) return 65;
+  if (mismatch) return 60;
+  return claimProof.verdict === 'Suspicious' ? 45 : 0;
+}
+
+function applyClaimProofToScore(score: ReportScore, claimProof: ClaimProof): ReportScore {
+  const floor = claimProofRiskFloor(claimProof);
+  if (floor === 0 || score.riskScore >= floor) return score;
+  const riskScore = floor;
+  const riskLevel: ReportScore['riskLevel'] =
+    riskScore >= 70 ? 'Critical Risk' : riskScore >= 45 ? 'High Risk' : riskScore >= 20 ? 'Moderate Risk' : 'Low Risk';
+  const reasons = [
+    ...(claimProof.mismatchedBrands.length
+      ? [`claims ${claimProof.mismatchedBrands.join(', ')} but the link proof domain is not official`]
+      : []),
+    ...claimProof.dangerActions.map((d) => d.action.toLowerCase()),
+  ];
+  return {
+    ...score,
+    riskScore,
+    credibilityScore: 100 - riskScore,
+    riskLevel,
+    summary: `${riskLevel} (${riskScore}/100). Claim-vs-proof check: the message ${reasons.join('; ')}. Do not act on it; verify through the official app or website you open yourself.`,
+    breakdown: [
+      ...score.breakdown,
+      {
+        category: 'Claim vs proof mismatch / dangerous action',
+        deduction: floor,
+        status: floor >= 70 ? 'fail' : 'warning',
+        reason: claimProof.explanation,
+      },
+    ],
+  };
+}
+
+function claimProofIndicators(text: string, claimProof: ClaimProof): Report['indicators'] {
+  const indicators: Report['indicators'] = claimProof.dangerActions.map((danger) => ({
+    title: danger.action,
+    why: interpretation(danger.why),
+    excerpt: danger.excerpt || null,
+  }));
+  if (claimProof.mismatchedBrands.length > 0) {
+    const proofDomain = claimProof.finalDomain ?? claimProof.submittedDomains[0];
+    indicators.unshift({
+      title: 'Claim-vs-proof mismatch',
+      why: interpretation(claimProof.explanation),
+      excerpt: proofDomain && text.toLowerCase().includes(proofDomain) ? proofDomain : null,
+    });
+  }
+  return indicators;
+}
+
 export function assembleReport(
   text: string,
   options: {
@@ -33,17 +99,20 @@ export function assembleReport(
   }
 ): Report {
   const claims = claimSchema.parse(options.claims ?? extractClaimsLocally(text));
-  const indicators = detectFlags(text);
   const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain });
+  const indicators = [...claimProofIndicators(text, claimProof), ...detectFlags(text)].filter(
+    (item, index, all) => all.findIndex((other) => other.title === item.title && other.excerpt === item.excerpt) === index,
+  );
   const regulatory = mapRegulator(text, claims);
 
-  const scoringResult = options.verifiedResults?.score
+  const baseScoring = options.verifiedResults?.score
     ? {
         score: options.verifiedResults.score,
         legalViolations: options.verifiedResults.legalViolations ?? [],
         knowledgeBaseCitations: options.verifiedResults.knowledgeBaseCitations ?? [],
       }
     : calculateScoreAndViolations(text, claims);
+  const scoringResult = { ...baseScoring, score: applyClaimProofToScore(baseScoring.score, claimProof) };
 
   const selected = claims.investmentClaims[0];
   const summaryText = selected
