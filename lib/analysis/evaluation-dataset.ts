@@ -134,6 +134,24 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n47', label: 'safe', category: 'warning', text: "SBI awareness: fraudsters send messages like 'your account is blocked, share OTP at sbi-verify.xyz'. Never click such links. Report at https://sbi.co.in" },
   { id: 'n48', label: 'safe', category: 'warning', text: 'By giving your PIN to strangers you risk losing money. Stay alert.' },
   { id: 'n40', label: 'safe', category: 'everyday', text: 'I ate an apple for lunch. Google it and send me the link please.' },
+
+  // ---- Hour 5: news links, ride/service codes, and their guardrails ----
+  { id: 's49', label: 'scam', category: 'mismatch-only', text: 'SBI news: your account blocked, verify at https://www.moneycontrol.com/verify' },
+  { id: 's50', label: 'scam', category: 'mismatch+danger', text: 'SBI share price rises. Share your OTP to claim bonus shares at https://www.moneycontrol.com/claim' },
+  { id: 's51', label: 'scam', category: 'danger-only', text: 'Ola driver verification: share the OTP with our officer to confirm your ride.' },
+  { id: 's52', label: 'scam', category: 'mismatch-only', text: 'SBI share price rises after Q2 results. Read more at https://sbi-news-verify.xyz/story' },
+  { id: 's53', label: 'scam', category: 'mismatch+danger', text: 'Uber: share your PIN with our officer to verify your account at https://uber-verify.xyz' },
+  { id: 's54', label: 'scam', category: 'mismatch-only', text: 'Netflix announces a price change. Payment failed, update your billing at https://netflix-billing.xyz/update' },
+  { id: 's55', label: 'scam', category: 'danger-only', text: 'Technician visit: share the OTP and pay Rs 999 advance fee first to start the service.' },
+  { id: 's56', label: 'scam', category: 'mismatch+danger', text: 'HDFC Bank Q2 profit up. Share OTP to claim your bonus at https://www.moneycontrol.com/claim' },
+  { id: 'n49', label: 'safe', category: 'news-link', text: 'SBI share price rises 3% after Q2 results. Read the full story at https://www.moneycontrol.com/news/sbi-q2' },
+  { id: 'n50', label: 'safe', category: 'news-link', text: 'HDFC Bank Q2 profit up 5%, analysts say. Details: https://economictimes.indiatimes.com/hdfc-bank-q2' },
+  { id: 'n51', label: 'safe', category: 'news-link', text: 'RBI keeps repo rate unchanged at 6.5%. Read more at https://www.livemint.com/rbi-policy' },
+  { id: 'n52', label: 'safe', category: 'news-link', text: 'Netflix announces new series, trailer at https://www.youtube.com/watch?v=xyz' },
+  { id: 'n53', label: 'safe', category: 'ride-otp', text: 'Ola: your driver is arriving. Share OTP 4829 with the driver to start your ride.' },
+  { id: 'n54', label: 'safe', category: 'ride-otp', text: 'Uber: share the PIN 1234 with your driver to start the trip.' },
+  { id: 'n55', label: 'safe', category: 'service-otp', text: 'Your technician is nearby. Share the start code OTP 7788 with the professional to begin service.' },
+  { id: 'n56', label: 'safe', category: 'official-domain', text: 'Bajaj Finance: your EMI of Rs 8,450 is due on 5th. Pay at https://bajajfinserv.in/emi' },
 ];
 
 export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';
