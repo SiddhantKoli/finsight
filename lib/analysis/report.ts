@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { detectFlags } from '@/lib/analysis/flags';
-import { analyseClaimVsProof } from '@/lib/analysis/claim-proof';
+import { analyseClaimVsProof, type ResolvedLink } from '@/lib/analysis/claim-proof';
 import { extractClaimsLocally } from '@/lib/analysis/claims';
 import { mapRegulator, officialLinks } from '@/lib/regulators/registry';
 import { calculateScoreAndViolations } from '@/lib/analysis/scoring';
@@ -38,12 +38,23 @@ export function claimProofRiskFloor(claimProof: ClaimProof): number {
 }
 
 function applyClaimProofToScore(score: ReportScore, claimProof: ClaimProof): ReportScore {
-  const floor = claimProofRiskFloor(claimProof);
-  if (floor === 0 || score.riskScore >= floor) return score;
+  // A screenshot can be edited and OCR brand matching is not proof of
+  // origin, so a photo check never headlines as fully credible: risk
+  // floor 25 / credibility cap 75 even when no red flag is found.
+  const photoUnverified = claimProof.source === 'photo' && claimProof.verdict === 'No red flag found';
+  const floor = Math.max(claimProofRiskFloor(claimProof), photoUnverified ? 25 : 0);
+  if (floor === 0 || score.riskScore >= floor) {
+    return claimProof.source === 'photo'
+      ? { ...score, credibilityScore: Math.min(score.credibilityScore, 75) }
+      : score;
+  }
   const riskScore = floor;
   const riskLevel: ReportScore['riskLevel'] =
     riskScore >= 70 ? 'Critical Risk' : riskScore >= 45 ? 'High Risk' : riskScore >= 20 ? 'Moderate Risk' : 'Low Risk';
   const reasons = [
+    ...(photoUnverified
+      ? ['is a screenshot, and a screenshot brand match cannot prove the message is genuine']
+      : []),
     ...(claimProof.mismatchedBrands.length
       ? [`claims ${claimProof.mismatchedBrands.join(', ')} but the link proof domain is not official`]
       : []),
@@ -58,10 +69,14 @@ function applyClaimProofToScore(score: ReportScore, claimProof: ClaimProof): Rep
     breakdown: [
       ...score.breakdown,
       {
-        category: 'Claim vs proof mismatch / dangerous action',
+        category: photoUnverified
+          ? 'Screenshot cannot be verified from brand text alone'
+          : 'Claim vs proof mismatch / dangerous action',
         deduction: floor,
         status: floor >= 70 ? 'fail' : 'warning',
-        reason: claimProof.explanation,
+        reason: photoUnverified
+          ? 'No red flag was found, but screenshots can be edited and OCR brand matching is not proof of who sent it. Credibility is capped until you verify in the official app.'
+          : claimProof.explanation,
       },
     ],
   };
@@ -74,7 +89,7 @@ function claimProofIndicators(text: string, claimProof: ClaimProof): Report['ind
     excerpt: danger.excerpt || null,
   }));
   if (claimProof.mismatchedBrands.length > 0) {
-    const proofDomain = claimProof.finalDomain ?? claimProof.submittedDomains[0];
+    const proofDomain = claimProof.nonOfficialDomains[0] ?? claimProof.finalDomain ?? claimProof.submittedDomains[0];
     indicators.unshift({
       title: 'Claim-vs-proof mismatch',
       why: interpretation(claimProof.explanation),
@@ -91,6 +106,7 @@ export function assembleReport(
     sourceUrl?: string;
     finalUrl?: string;
     redirectChain?: string[];
+    resolvedLinks?: ResolvedLink[];
     inputMode?: 'text' | 'url' | 'image';
     verifiedResults?: {
       score?: ReportScore;
@@ -100,7 +116,7 @@ export function assembleReport(
   }
 ): Report {
   const claims = claimSchema.parse(options.claims ?? extractClaimsLocally(text));
-  const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain, source: options.inputMode === 'image' ? 'photo' : options.inputMode });
+  const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain, resolvedLinks: options.resolvedLinks, source: options.inputMode === 'image' ? 'photo' : options.inputMode });
   const indicators = [...claimProofIndicators(text, claimProof), ...detectFlags(text)].filter(
     (item, index, all) => all.findIndex((other) => other.title === item.title && other.excerpt === item.excerpt) === index,
   );
@@ -125,7 +141,7 @@ export function assembleReport(
       ? 'Insufficient information'
       : scoringResult.score.riskScore >= 45 || indicators.length || claimProof.verdict !== 'No red flag found'
       ? 'Potential warning signs detected'
-      : claims.investmentClaims.length
+      : claims.investmentClaims.length || claimProof.source === 'photo'
       ? 'Unable to verify important claims'
       : 'Insufficient information';
 
@@ -173,7 +189,7 @@ export function assembleReport(
     evidence: {
       supported: [],
       unverified: claims.investmentClaims.map((claim) => unverified(claim)).slice(0, 8),
-      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.finalDomain ?? claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.nonOfficialDomains.join(', ') || claimProof.finalDomain || claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
     },
     checklist,
     claimProof,

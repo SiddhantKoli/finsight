@@ -102,3 +102,198 @@ describe('photo / screenshot brand check (OCR text)', () => {
     expect(analyseClaimVsProof('SBI alert https://sbi-verify.xyz').photoBrand).toBeUndefined();
   });
 });
+
+describe('phantom official domains and decoy links', () => {
+  it.each([
+    'SBI alert: verify at https://evil-verify.xyz/sbi.co.in/login',
+    'SBI alert: verify at https://evil-verify.xyz/?next=https://sbi.co.in/home',
+    'SBI alert: verify at https://sbi.co.in@evil-verify.xyz/login',
+    'SBI alert: verify at sbi.co.in@evil-verify.xyz/login',
+  ])('does not read an official domain hiding inside a fake link: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.submittedDomains).toEqual(['evil-verify.xyz']);
+    expect(result.proofDomains).toEqual(['evil-verify.xyz']);
+    expect(result.nonOfficialDomains).toEqual(['evil-verify.xyz']);
+    expect(result.matchedBrands).toEqual([]);
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+  });
+
+  it('an official decoy link does not cancel a fake link, and every link is checked', () => {
+    const result = analyseClaimVsProof(
+      'SBI notice: general info at https://sbi.co.in/alerts and verify your account at https://sbi-verify.xyz/login',
+    );
+    expect(result.proofDomains).toEqual(expect.arrayContaining(['sbi.co.in', 'sbi-verify.xyz']));
+    expect(result.matchedBrands).toEqual([]);
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+    expect(result.explanation).toMatch(/does not cancel/);
+  });
+
+  it('uses each resolved final domain, so a shortener to the official site matches but a second fake link still mismatches', () => {
+    const resolved = [{ submittedUrl: 'https://bit.ly/sbi-alert', finalUrl: 'https://sbi.co.in/alerts', redirectChain: ['https://bit.ly/sbi-alert', 'https://sbi.co.in/alerts'] }];
+    const ok = analyseClaimVsProof('SBI alert: details at bit.ly/sbi-alert', { resolvedLinks: resolved });
+    expect(ok.matchedBrands).toContain('State Bank of India (SBI)');
+    const bad = analyseClaimVsProof('SBI alert: details at bit.ly/sbi-alert and verify at https://sbi-verify.xyz', { resolvedLinks: resolved });
+    expect(bad.mismatchedBrands).toContain('State Bank of India (SBI)');
+    expect(bad.nonOfficialDomains).toEqual(['sbi-verify.xyz']);
+  });
+
+  it('extracts bare shortener/support domains and IP hosts as proof domains', () => {
+    expect(extractUrls('open bit.ly/abc123 or evil.support/login now')).toEqual(
+      expect.arrayContaining(['https://bit.ly/abc123', 'https://evil.support/login']),
+    );
+    const ip = analyseClaimVsProof('SBI alert: verify at 185.220.1.5/login');
+    expect(ip.proofDomains).toEqual(['185.220.1.5']);
+    expect(ip.mismatchedBrands).toContain('State Bank of India (SBI)');
+    expect(registrableDomain('185.220.1.5')).toBe('185.220.1.5');
+  });
+
+  it('an email address is not link proof', () => {
+    const result = analyseClaimVsProof('SBI: write to support@sbi.co.in or verify at https://sbi-verify.xyz');
+    expect(result.proofDomains).toEqual(['sbi-verify.xyz']);
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+  });
+});
+
+describe('danger negation on every match', () => {
+  it.each([
+    'Do not delay, share your OTP now.',
+    'Do not ignore this: share your OTP with our officer.',
+    'Never mind the warning, tell me your PIN.',
+    'Your account will not be blocked if you share the OTP with us.',
+    'Do not forget to provide your CVV to the officer.',
+    'Der mat karo, OTP batao abhi.',
+    'Never share your OTP with anyone, share only with our bank officer.',
+    'SBI will never ask for your OTP. Now share your OTP to stop the block.',
+  ])('still flags the instruction: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+
+  it.each([
+    'SBI will not ask for your OTP or PIN.',
+    'No one from the bank will ask you to share your OTP.',
+    'Do not, under any circumstances, share your OTP.',
+    'Share your OTP with no one.',
+    'OTP kisi ko mat batao.',
+    'Kabhi bhi OTP share nahi karna.',
+    'OTP kisi ko nahi batana hai.',
+    'Bank staff will never ask for screen sharing or remote access.',
+    'Never install an APK from a message link.',
+  ])('does not flag the genuine warning: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+
+  it('checks later matches of the same rule, not just the first', () => {
+    const result = analyseClaimVsProof('Never install AnyDesk for strangers. Now install AnyDesk and start screen sharing with me.');
+    expect(result.dangerActions.map((d) => d.action)).toContain('Screen-share / remote access');
+  });
+
+  it.each([
+    'Please provide the OTP to our officer.',
+    'Confirm your PIN on this call.',
+    'Read out the OTP you received.',
+    'OTP batao, account band ho jayega.',
+    'CVV bhejo jaldi.',
+  ])('flags danger verb variants: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+
+  it('entering an OTP in the official app is not a danger action, entering a PIN on a fake site is', () => {
+    expect(analyseClaimVsProof('SBI: enter the OTP in the official app. Details https://sbi.co.in').dangerActions).toEqual([]);
+    expect(analyseClaimVsProof('Open your banking app and enter the OTP shown there to confirm this payment.').dangerActions).toEqual([]);
+    const fake = analyseClaimVsProof('SBI: enter your PIN at https://sbi-verify.xyz/login');
+    expect(fake.dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+    expect(fake.verdict).toBe('High risk');
+  });
+
+  it('softens Amazon delivery OTP and in-app UPI approval only when the link matches', () => {
+    expect(analyseClaimVsProof('Amazon: share the delivery OTP with the delivery partner. Track at https://amazon.in/orders').dangerActions).toEqual([]);
+    expect(analyseClaimVsProof('Amazon: share the delivery OTP now at https://amazon-prize.click').dangerActions.length).toBeGreaterThan(0);
+    expect(analyseClaimVsProof('PhonePe: approve the UPI payment request in the PhonePe app. https://phonepe.com').dangerActions).toEqual([]);
+    expect(analyseClaimVsProof('PhonePe: approve the UPI collect request to receive your refund. https://phonepe.com').dangerActions.map((d) => d.action)).toContain('Approve a UPI collect / payment request');
+  });
+});
+
+describe('primary claim only and alias context gates', () => {
+  it('a regulator cited in guidelines is a mention, not a mismatch', () => {
+    const result = analyseClaimVsProof('SBI alert as per RBI guidelines: your statement is at https://sbi.co.in/statements');
+    expect(result.claimedBrands.map((b) => b.name)).toEqual(['State Bank of India (SBI)']);
+    expect(result.mentionedBrands).toContain('Reserve Bank of India (RBI)');
+    expect(result.matchedBrands).toContain('State Bank of India (SBI)');
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it('a second brand in a comparison is not the claim', () => {
+    const result = analyseClaimVsProof('HDFC Bank offer, better than SBI for savings. Details at https://hdfcbank.com/offers');
+    expect(result.claimedBrands.map((b) => b.name)).toEqual(['HDFC Bank']);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it.each([
+    ['Bob sent you money, see https://amazon.in/orders', []],
+    ['The x-axis of rotation is shown at https://example.com/graph', []],
+    ['Amazon rainforest tour photos are at https://example.com/tour', []],
+  ])('does not claim a brand from a name/geometry/rainforest: %s', (text, expected) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.claimedBrands.map((b) => b.name)).toEqual(expected);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it('still claims BOB and Axis Bank in banking context', () => {
+    expect(analyseClaimVsProof('BOB alert: your account statement is at https://bankofbaroda.in').matchedBrands).toContain('Bank of Baroda');
+    expect(analyseClaimVsProof('Axis Bank: your card statement is at https://axisbank.com').matchedBrands).toContain('Axis Bank');
+  });
+
+  it.each(['S B I alert: verify at https://sbi-verify.xyz', 'S.B.I alert: verify at https://sbi-verify.xyz', 'StateBank alert: verify at https://sbi-verify.xyz'])(
+    'reads typed brand variants in text mode: %s',
+    (text) => {
+      expect(analyseClaimVsProof(text).mismatchedBrands).toContain('State Bank of India (SBI)');
+    },
+  );
+});
+
+describe('registry sub-brands', () => {
+  it.each([
+    ['SBI Life: your policy document is at https://sbilife.co.in/policy', 'State Bank of India (SBI)'],
+    ['HDFC Life: premium receipt at https://hdfclife.com/receipt', 'HDFC Bank'],
+    ['Kotak Securities: contract note at https://kotaksecurities.com/notes', 'Kotak Mahindra Bank'],
+    ['ICICI Prudential Life: policy servicing at https://iciciprulife.com/service', 'ICICI Bank'],
+    ['Paytm Payments Bank: account update at https://paytmbank.com/update', 'Paytm'],
+    ['WhatsApp: chat with us at https://wa.me/919999999999', 'WhatsApp'],
+  ])('matches genuine sub-brand domain: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.matchedBrands).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+});
+
+describe('photo fuzzy OCR and URL-token brands', () => {
+  it.each(['SEI Alert: share the OTP, verify at https://sbi-kyc-verify.example', '5BI Alert: share the OTP, verify at https://sbi-kyc-verify.example', 'S8I Alert: share the OTP, verify at https://sbi-kyc-verify.example'])(
+    'reads a fuzzy SBI wordmark: %s',
+    (text) => {
+      const result = analyseClaimVsProof(text, { source: 'photo' });
+      expect(result.photoBrand?.detectedBrands.map((b) => b.name)).toContain('State Bank of India (SBI)');
+      expect(result.photoBrand?.detectedBrands[0]?.source).toBe('screenshot-text');
+      expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+    },
+  );
+
+  it('a brand that only appears inside the link is not a screenshot brand claim', () => {
+    const result = analyseClaimVsProof('Share the OTP and verify at https://sbi-kyc-verify.example', { source: 'photo' });
+    expect(result.photoBrand?.detectedBrands).toEqual([]);
+    expect(result.claimedBrands).toEqual([]);
+    expect(result.dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+});
+
+describe('weak sender cues', () => {
+  it('a transfer notice linking to the destination bank is not a mismatch', () => {
+    const result = analyseClaimVsProof('Transfer from SBI to HDFC Bank done. View receipt at https://hdfcbank.com/receipt');
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.matchedBrands).toContain('HDFC Bank');
+  });
+
+  it('a strong sender claim linking elsewhere still mismatches', () => {
+    const result = analyseClaimVsProof('SBI alert: verify your account at https://hdfcbank.com/verify');
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+  });
+});

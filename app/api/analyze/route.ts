@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     let sourceUrl: string | undefined;
     let finalUrl: string | undefined;
     let redirectChain: string[] | undefined;
+    let resolvedLinks: { submittedUrl: string; finalUrl: string; redirectChain: string[] }[] | undefined;
 
     const hasAiKey = Boolean(process.env.GEMINI_API_KEY);
 
@@ -68,13 +69,19 @@ export async function POST(request: Request) {
     const verifiedResults = claims ? await verifyWithKnowledgeBaseAI(text, claims) : undefined;
 
     if (!finalUrl) {
-      const embedded = extractUrls(text)[0];
-      if (embedded) {
-        try {
-          const resolved = await resolveFinalUrl(embedded);
-          finalUrl = resolved.finalUrl;
-          redirectChain = resolved.redirectChain;
-        } catch { /* Link could not be followed; report says final domain was not checked. */ }
+      // Follow every embedded link (up to five), not just the first: an
+      // official-looking first link must not hide a fake second one.
+      // Links beyond five are still checked by their submitted domain.
+      const embedded = extractUrls(text).slice(0, 5);
+      const settled = await Promise.allSettled(
+        embedded.map(async (submittedUrl) => ({ submittedUrl, ...(await resolveFinalUrl(submittedUrl)) })),
+      );
+      resolvedLinks = settled
+        .filter((r): r is PromiseFulfilledResult<{ submittedUrl: string; finalUrl: string; redirectChain: string[] }> => r.status === 'fulfilled')
+        .map((r) => r.value);
+      if (resolvedLinks.length > 0) {
+        finalUrl = resolvedLinks[0].finalUrl;
+        redirectChain = resolvedLinks.flatMap((l) => l.redirectChain);
       }
     }
 
@@ -84,6 +91,7 @@ export async function POST(request: Request) {
       sourceUrl,
       finalUrl,
       redirectChain,
+      resolvedLinks,
       verifiedResults,
     });
 

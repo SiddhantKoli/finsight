@@ -70,13 +70,23 @@ export const claimProofSchema = z.object({
   photoBrand: z
     .object({
       detectedBrands: z.array(
-        z.object({ name: z.string().min(1), matchedText: z.string(), officialDomains: z.array(z.string()) }),
+        z.object({
+          name: z.string().min(1),
+          matchedText: z.string(),
+          officialDomains: z.array(z.string()),
+          source: z.enum(['message-text', 'screenshot-text']).optional(),
+          fuzzy: z.boolean().optional(),
+        }),
       ),
       note: z.string().min(1),
     })
     .optional(),
   claimedBrands: z.array(z.object({ name: z.string().min(1), officialDomains: z.array(z.string()) })),
+  // Optional so reports saved before these fields still parse.
+  mentionedBrands: z.array(z.string()).optional(),
   submittedDomains: z.array(z.string()),
+  proofDomains: z.array(z.string()).optional(),
+  nonOfficialDomains: z.array(z.string()).optional(),
   finalDomain: z.string().nullable(),
   redirectDomains: z.array(z.string()),
   finalDomainChecked: z.boolean(),
