@@ -26,10 +26,12 @@ export async function validatePublicUrl(raw: string): Promise<URL> {
   return parsed;
 }
 
-export async function fetchReadablePage(raw: string): Promise<{ text: string; url: string }> {
+export async function fetchReadablePage(raw: string): Promise<{ text: string; url: string; redirectChain: string[] }> {
   let current = raw;
+  const redirectChain: string[] = [];
   for (let redirects = 0; redirects < 4; redirects++) {
     const url = await validatePublicUrl(current);
+    redirectChain.push(url.toString());
     const addresses = isIP(url.hostname) ? [{ address: url.hostname, family: isIP(url.hostname) }] : await resolveHost(url.hostname);
     if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) throw new Error('This URL resolves to a private or reserved network address.');
     const chosen = addresses[0];
@@ -63,7 +65,7 @@ export async function fetchReadablePage(raw: string): Promise<{ text: string; ur
       $('script,style,noscript,svg,nav,footer').remove();
       const text = ($('main').text() || $('article').text() || $('body').text() || html).replace(/\s+/g, ' ').trim().slice(0, 20000);
       if (text.length < 15) throw new Error('The page could not be read. Instagram, YouTube, and similar sites often block automated access. Upload a screenshot or paste the text instead.');
-      return { text, url: url.toString() };
+      return { text, url: url.toString(), redirectChain };
     } finally { await agent.close(); }
   }
   throw new Error('The page redirected too many times. Paste the text or upload a screenshot.');
@@ -72,4 +74,33 @@ export async function fetchReadablePage(raw: string): Promise<{ text: string; ur
 async function resolveHost(host: string) {
   try { return await lookup(host, { all: true }); }
   catch { throw new Error('The URL could not be reached. Check the address, or paste the text or upload a screenshot instead.'); }
+}
+
+/** Best-effort redirect walk for a link inside a message. Never downloads the page body. */
+export async function resolveFinalUrl(raw: string): Promise<{ finalUrl: string; redirectChain: string[] }> {
+  let current = raw;
+  const redirectChain: string[] = [];
+  for (let redirects = 0; redirects < 5; redirects++) {
+    const url = await validatePublicUrl(current);
+    redirectChain.push(url.toString());
+    const addresses = isIP(url.hostname) ? [{ address: url.hostname, family: isIP(url.hostname) }] : await resolveHost(url.hostname);
+    if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) throw new Error('This URL resolves to a private or reserved network address.');
+    const chosen = addresses[0];
+    const agent = new Agent({ connect: { lookup: (_host, opts, callback) => {
+      if (opts.all) callback(null, [chosen]);
+      else callback(null, chosen.address, chosen.family);
+    } } });
+    try {
+      const response = await fetch(url.toString(), { dispatcher: agent, redirect: 'manual', method: 'GET', headers: { 'user-agent': 'FIN-SIGHT/0.1 link checker', accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
+      await response.body?.cancel().catch(() => undefined);
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) break;
+        current = new URL(location, url).toString();
+        continue;
+      }
+      break;
+    } finally { await agent.close(); }
+  }
+  return { finalUrl: redirectChain[redirectChain.length - 1] ?? raw, redirectChain };
 }

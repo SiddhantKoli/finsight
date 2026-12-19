@@ -115,7 +115,9 @@ export function analyseClaimVsProof(
   const submittedDomains = [...new Set(urls.map(domainOf).filter((d): d is string => Boolean(d)))];
   const redirectDomains = [...new Set((options.redirectChain ?? []).map(domainOf).filter((d): d is string => Boolean(d)))];
   const finalDomain = options.finalUrl ? domainOf(options.finalUrl) : redirectDomains.at(-1) ?? null;
-  const proofDomains = [...new Set([...(finalDomain ? [finalDomain] : []), ...submittedDomains])];
+  // Once redirects are followed, only the final domain counts as proof:
+  // a trusted-looking first link must not hide where it actually lands.
+  const proofDomains = finalDomain ? [finalDomain] : submittedDomains;
 
   const matchedBrands: string[] = [];
   const mismatchedBrands: string[] = [];
