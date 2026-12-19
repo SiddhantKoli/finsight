@@ -29,6 +29,10 @@ Use Node.js 20 or newer.
 3. Run `npm run dev`.
 4. Open [http://localhost:3000](http://localhost:3000).
 
+## Evaluation
+
+Claim-vs-proof ablation on 48 synthetic scam and safe hard-negative messages: 85.4% accuracy combined, versus 77.1% message-only and 75.0% link-only. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
+
 ## Checks
 
 Run `npm run build`, `npm run lint`, `npm run typecheck`, and `npm test`.
