@@ -82,7 +82,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'Ministry of Corporate Affairs (MCA)', aliases: ['Ministry of Corporate Affairs', 'MCA21', 'MCA'], domains: ['mca.gov.in'] },
   { name: 'ESIC', aliases: ['ESIC', 'Employees State Insurance'], domains: ['esic.gov.in'] },
   { name: 'Passport Seva', aliases: ['Passport Seva'], domains: ['passportindia.gov.in'] },
-  { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'], domains: ['parivahan.gov.in'] },
+  { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI'], domains: ['parivahan.gov.in'] },
   { name: 'Cyber Crime Portal', aliases: ['Cyber Crime Portal', 'cybercrime.gov.in'], domains: ['cybercrime.gov.in'] },
   { name: 'TRAI', aliases: ['TRAI'], domains: ['trai.gov.in'] },
   { name: 'e-Shram', aliases: ['e-Shram', 'eShram'], domains: ['eshram.gov.in'] },
@@ -106,6 +106,35 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'UMANG', aliases: ['UMANG'], domains: ['umang.gov.in'] },
   { name: 'NSE', aliases: ['National Stock Exchange', 'NSE'], domains: ['nseindia.com'] },
   { name: 'BSE', aliases: ['Bombay Stock Exchange', 'BSE'], domains: ['bseindia.com'] },
+  // Global brands that dominate smishing corpora (the external Kavach/
+  // Ushaar real sets are mostly global-brand phishing) and common Indian
+  // scam targets beyond banks/government.
+  { name: 'Google', aliases: ['Google Pay', 'GPay', 'Google'], domains: ['google.com', 'g.co'] },
+  { name: 'Microsoft', aliases: ['Microsoft', 'Outlook', 'Office 365'], domains: ['microsoft.com', 'outlook.com', 'live.com'] },
+  { name: 'Apple', aliases: ['Apple', 'iCloud', 'iTunes'], domains: ['apple.com', 'icloud.com'] },
+  { name: 'Netflix', aliases: ['Netflix'], domains: ['netflix.com'] },
+  { name: 'DHL', aliases: ['DHL'], domains: ['dhl.com'] },
+  { name: 'FedEx', aliases: ['FedEx'], domains: ['fedex.com'] },
+  { name: 'Uber', aliases: ['Uber'], domains: ['uber.com'] },
+  { name: 'Ola', aliases: ['Ola Cabs', 'Ola'], domains: ['olacabs.com'] },
+  { name: 'BookMyShow', aliases: ['BookMyShow'], domains: ['bookmyshow.com'] },
+  { name: 'Policybazaar', aliases: ['Policybazaar', 'Policy Bazaar'], domains: ['policybazaar.com'] },
+  { name: 'NSDL', aliases: ['NSDL'], domains: ['nsdl.co.in'] },
+  { name: 'CDSL', aliases: ['CDSL'], domains: ['cdslindia.com'] },
+  { name: 'MyGov', aliases: ['MyGov'], domains: ['mygov.in'] },
+  { name: 'Sanchar Saathi', aliases: ['Sanchar Saathi', 'Chakshu'], domains: ['sancharsaathi.gov.in'] },
+  { name: 'NHAI', aliases: ['NHAI', 'National Highways Authority'], domains: ['nhai.gov.in'] },
+  { name: 'SpiceJet', aliases: ['SpiceJet'], domains: ['spicejet.com'] },
+  { name: 'Akasa Air', aliases: ['Akasa Air', 'Akasa'], domains: ['akasaair.com'] },
+  { name: 'Tata Capital', aliases: ['Tata Capital'], domains: ['tatacapital.com'] },
+  { name: 'Muthoot Finance', aliases: ['Muthoot Finance', 'Muthoot'], domains: ['muthootfinance.com'] },
+  { name: 'Shriram Finance', aliases: ['Shriram Finance'], domains: ['shriramfinance.in'] },
+  { name: 'Nykaa', aliases: ['Nykaa'], domains: ['nykaa.com'] },
+  { name: 'Ajio', aliases: ['Ajio', 'AJIO'], domains: ['ajio.com'] },
+  { name: 'Dream11', aliases: ['Dream11'], domains: ['dream11.com'] },
+  { name: 'CoinDCX', aliases: ['CoinDCX'], domains: ['coindcx.com'] },
+  { name: 'WazirX', aliases: ['WazirX'], domains: ['wazirx.com'] },
+  { name: 'Binance', aliases: ['Binance'], domains: ['binance.com'] },
 ];
 
 const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar', 'TRAI']);
@@ -163,6 +192,16 @@ function validIpv4(host: string): boolean {
   return host.split('.').every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
 }
 
+/**
+ * Private/reserved IPs are not public proof links: genuine bank alerts
+ * quote the login IP ("login from 192.168.1.45"), which must not become
+ * a mismatched proof domain. A public IP link still counts as proof.
+ */
+function isPrivateIpv4(host: string): boolean {
+  const [a, b] = host.split('.').map(Number);
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a === 0;
+}
+
 export function extractUrlSpans(text: string): UrlSpan[] {
   const spans: UrlSpan[] = [];
   for (const match of text.matchAll(linkPattern)) {
@@ -175,13 +214,13 @@ export function extractUrlSpans(text: string): UrlSpan[] {
     } else {
       // Bare domain / IP / userinfo trick.
       const hostPart = raw.split(/[/?#:]/)[0].split('@').at(-1) ?? '';
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostPart) && !validIpv4(hostPart)) continue;
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostPart) && (!validIpv4(hostPart) || isPrivateIpv4(hostPart))) continue;
       url = `https://${raw}`;
     }
     try {
       const parsed = new URL(url);
       if (!parsed.hostname) continue;
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname) && !validIpv4(parsed.hostname)) continue;
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname) && (!validIpv4(parsed.hostname) || isPrivateIpv4(parsed.hostname))) continue;
     } catch {
       continue;
     }
@@ -291,9 +330,9 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   }
   // Short acronyms that are also names/words need uppercase + finance
   // context ("my friend Bhim", "cred" as slang, a "bandhan" ceremony).
-  if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG'].includes(mention.alias)) {
+  if (['BOI', 'IOB', 'UCO', 'RBL', 'IDBI', 'IDFC', 'KVB', 'SIB', 'CUB', 'BHIM', 'CRED', 'GST', 'MCA', 'TRAI', 'ESIC', 'VAHAN', 'SARATHI', 'ECI', 'NSE', 'BSE', 'DTDC', 'BSNL', 'UMANG', 'DHL', 'NSDL', 'CDSL', 'NHAI'].includes(mention.alias)) {
     return mention.matchedText === mention.matchedText.toUpperCase() &&
-      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration)\b/i.test(window));
+      (financeContext.test(window) || /\b(?:portal|login|verify|update|refund|notice|alert|official|gov|tax|return|filing|card|licence|license|registration|voter|election|demat|trading|parcel|courier|delivery|track|bill|broadband|sim|certificate|document|service|application)\b/i.test(window));
   }
   if (['Canara', 'Bandhan', 'IndusInd'].includes(mention.alias)) {
     return financeContext.test(window) || /\b(?:alert|notice|official|login|verify)\b/i.test(window);
@@ -304,6 +343,22 @@ function mentionPassesContextGate(mention: RawMention, text: string): boolean {
   }
   if (mention.alias === 'IndiGo') {
     return /\b(?:flight|booking|pnr|ticket|boarding|refund|airline|check-in)\b/i.test(window);
+  }
+  if (mention.alias === 'Apple') {
+    // The fruit is not Apple Inc.
+    if (/\b(?:eat|ate|fruit|lunch|juice|pie|tree|kg|kilo|dozen)\b/i.test(window)) {
+      return /\b(?:account|icloud|iphone|payment|billing|locked|verify|security|subscription)\b/i.test(window);
+    }
+  }
+  if (mention.alias === 'Ola') {
+    // "Ola" is also a greeting/name; Ola Cabs needs ride context.
+    return /\b(?:cab|ride|driver|booking|trip|otp|refund|fare|auto)\b/i.test(window);
+  }
+  if (mention.alias === 'Google') {
+    // "google it" is a verb, not a sender claim.
+    if (/\bgoogle\s+(?:it|this|that|the|how|what|for)\b/i.test(window)) {
+      return /\b(?:account|locked|suspended|verify|security alert|payment|billing)\b/i.test(window);
+    }
   }
   if (mention.alias === 'Amazon') {
     // The rainforest is not Amazon India.
@@ -364,9 +419,18 @@ function senderScore(mention: RawMention, text: string, mentions: RawMention[]):
   return score;
 }
 
+const channelContextPattern = /\b(?:pay|paid|payment|transfer(?:red)?|sent|send)\s+(?:via|through|using)\s*$/i;
+
 function primaryMention(mentions: RawMention[], text: string): RawMention | null {
   if (mentions.length === 0) return null;
-  return [...mentions].sort(
+  // A brand named only as the payment channel ("Pay via BHIM UPI or
+  // visit bharti.com") is not presenting itself as the sender, so it
+  // cannot be the claim the proof link is checked against.
+  const candidates = mentions.filter(
+    (m) => !channelContextPattern.test(text.slice(Math.max(0, m.index - 40), m.index)),
+  );
+  if (candidates.length === 0) return null;
+  return [...candidates].sort(
     (a, b) => senderScore(b, text, mentions) - senderScore(a, text, mentions) || a.index - b.index,
   )[0];
 }
@@ -477,14 +541,14 @@ export function detectPhotoBrands(ocrText: string): BrandMention[] {
 /* Danger actions, with negation checked on every match.              */
 /* ------------------------------------------------------------------ */
 
-const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|de do|dedo|share karo)`;
-const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|verification code|security code|card number)`;
+const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
+const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|one[- ]time (?:password|code|pin)|verification code|security code|sms code|authentication code|card number)`;
 
 const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Share OTP / PIN / CVV',
     pattern: new RegExp(
-      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|de do|dedo|share karo)\b|\benter\b[^.!?\n]{0,30}\b${otpObject}\b[^.!?\n]{0,40}\b(?:receive|refund|cashback|credited|prize)\b`,
+      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|bhej dijiye|bata dijiye|dijiye|de do|dedo|share karo)\b|\benter\b[^.!?\n]{0,30}\b${otpObject}\b[^.!?\n]{0,40}\b(?:receive|refund|cashback|credited|prize)\b|\bwhat(?:'s| is)\s+(?:the|your)\s+${otpObject}\b`,
       'gi',
     ),
     why: 'Banks and officials never need your OTP, PIN, CVV or password.',
@@ -501,7 +565,7 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Install an APK / app from a link',
     pattern:
-      /\.apk\b|\b(?:download|install)\b[^.!?\n]{0,40}\b(?:apk|app)\b[^.!?\n]{0,40}\b(?:link|below|here)\b|\b(?:download|install) karo\b[^.!?\n]{0,30}\b(?:app|apk|link)\b/gi,
+      /\.(?:apk|exe|msi|dmg|bat|scr)\b|\b(?:download|install|run|open)\b[^.!?\n]{0,40}\b(?:apk|app|exe|msi|file)\b[^.!?\n]{0,40}\b(?:link|below|here)\b|\b(?:download|install) karo\b[^.!?\n]{0,30}\b(?:app|apk|link)\b/gi,
     why: 'Apps installed from message links can steal OTPs and banking access.',
   },
   {
@@ -548,6 +612,37 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
     pattern:
       /\b(?:pay|payment|send)\b[^.!?\n]{0,40}\b(?:gift card|google play (?:card|code)|itunes card|steam card|redeem code)\b|\bshare\b[^.!?\n]{0,30}\b(?:gift card|redeem) code\b/gi,
     why: 'No bank, company or official takes payment in gift cards or redeem codes.',
+  },
+  {
+    // Crypto payment to unlock/release/verify: irreversible by design.
+    // A plain "you sent 0.1 BTC" receipt or price discussion has no
+    // pay-to-release framing and does not fire.
+    action: 'Pay in crypto / USDT to release or unlock money',
+    pattern:
+      /\b(?:pay|send|transfer|deposit)\b[^!?\n]{0,50}\b(?:usdt|btc|bitcoin|ethereum|crypto(?:currency)?)\b[^!?\n]{0,50}\b(?:release|unlock|verify|verification|frozen|unfreeze|withdraw|fee|activate)\b|\bsend\b[^!?\n]{0,40}\b(?:btc|bitcoin|usdt|crypto)\b[^!?\n]{0,50}\b(?:receive|get back|double|return)\b/gi,
+    why: 'No bank, exchange or official asks for crypto to release or unlock your own money; crypto payments cannot be reversed.',
+  },
+  {
+    // Bank-coaching script: the scammer pre-answers the bank's fraud
+    // questions ("say it is a family payment, do not tell them why").
+    action: 'Lie to the bank about the payment (coaching script)',
+    pattern:
+      /\b(?:do not|don't|dont|never)\s+tell\s+(?:the\s+)?bank\b|\bsay\s+(?:it is|this is|it's|its)\s+(?:a\s+)?(?:family|personal|friend|relative)\s+(?:payment|transfer|matter)\b|\bif\s+(?:the\s+)?bank\s+asks\b[^.!?\n]{0,60}\bsay\b/gi,
+    why: 'A genuine bank or official never coaches you to hide the real purpose of a payment from your own bank.',
+  },
+  {
+    action: 'Turn off antivirus / security protection',
+    pattern:
+      /\b(?:turn off|disable|switch off|uninstall|remove)\b[^.!?\n]{0,40}\b(?:antivirus|anti-virus|security|play protect|firewall|protection)\b/gi,
+    why: 'Turning off security protection is how malware and remote-access scams get past your phone or computer defences.',
+  },
+  {
+    // SIM-block IVR script: "your SIM will be blocked, press 1 to talk
+    // to the officer". Genuine IVR menus have no block threat or officer.
+    action: 'Press a key for a fake officer (SIM-block script)',
+    pattern:
+      /\b(?:sim|mobile number|number)\b[^.!?\n]{0,40}\b(?:blocked|deactivated|disconnected)\b[^.!?\n]{0,60}\bpress\s*\d\b|\bpress\s*\d\b[^.!?\n]{0,40}\b(?:trai|police|cbi|customs|officer)\b/gi,
+    why: 'TRAI and police do not block your SIM over a call or ask you to press a key to reach an officer.',
   },
 ];
 
@@ -609,6 +704,10 @@ function isNegatedDanger(text: string, matchIndex: number, matchText: string): b
   if (/\bkabhi\b[^.!?]{0,50}\b(?:nahi|nahin|mat)\b/i.test(cleaned)) return true;
   if (/\b(?:otp|pin|cvv)\b[^.!?,]{0,30}\b(?:nahi|nahin)\s+(?:batana|dena|karna|share)\b/i.test(hinglishWindow)) return true;
   if (/\bmat\s+(?:batao|bhejo|share|karo|batana|dena|bharo|kholo|do)\b/i.test(cleaned)) return true;
+  // Tanglish / Telugu warnings: "OTP yarukkum share pannadheenga"
+  // (do not share with anyone), "OTP share cheyyakandi / cheppakandi".
+  if (/\b(?:otp|pin|cvv|password)\b[^.!?,]{0,50}\b(?:pannadheenga|pannatheenga|pannadha|pannathe|seyyadheenga|cheyyakandi|cheppakandi|ivvakandi)\b/i.test(hinglishWindow)) return true;
+  if (/\b(?:share|send|tell)\b[^.!?,]{0,30}\b(?:pannadheenga|pannatheenga|cheyyakandi|cheppakandi)\b/i.test(hinglishWindow)) return true;
   return false;
 }
 
@@ -634,6 +733,25 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
     // Amazon delivery OTP given to the delivery partner, when the link
     // really is Amazon's.
     if (ctx.primaryName === 'Amazon India' && ctx.matched && /\bdelivery\b/i.test(window)) return true;
+    // Courier delivery OTP where the message itself supplies the code
+    // ("Delivery OTP 482913, share with the executive"): sharing a code
+    // the sender already gave you is the genuine handover pattern, unlike
+    // a scammer asking you to read out a bank OTP they triggered. Only
+    // when there is no mismatched link (checked above) and the code is
+    // present in the message next to the delivery wording.
+    if (/\bdelivery\b/i.test(window) && /\b\d{4,6}\b/.test(window) && /\botp\b/i.test(window)) return true;
+  }
+  if (action === 'Share Aadhaar / PAN / card documents') {
+    // Uploading KYC documents inside the official app is the genuine
+    // flow; sending them to a person on WhatsApp is not. A mismatched
+    // link cancels this courtesy (checked above).
+    if (/\b(?:official|your)\s+(?:\w+\s+)?app\b|\bin the app\b|\bapp mein\b/i.test(window)) return true;
+  }
+  if (action === 'Install an APK / app from a link') {
+    // A desktop installer (.exe/.msi/.dmg) linked from the claimed
+    // brand's own official domain is a normal software download. An APK
+    // is never softened: banks and officials do not distribute APKs.
+    if (ctx.matched && /\.(?:exe|msi|dmg)\b/i.test(window) && !/\.apk\b/i.test(window)) return true;
   }
   if (action === 'Approve a UPI collect / payment request') {
     // Approving a UPI request inside your own payment app, with a matched
@@ -796,7 +914,11 @@ export function analyseClaimVsProof(
     // not hide a later instruction ("…share only with our officer").
     for (const match of dangerText.matchAll(rule.pattern)) {
       if (match.index === undefined) continue;
-      if (rule.action.startsWith('Stay on the call')) {
+      if (
+        rule.action.startsWith('Stay on the call') ||
+        rule.action.startsWith('Lie to the bank') ||
+        rule.action.startsWith('Press a key')
+      ) {
         // The instruction itself contains the negation ("do not
         // disconnect"), so governing-negation logic would suppress the
         // very script it must catch. Only awareness framing suppresses it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseClaimVsProof, extractUrls, registrableDomain } from './claim-proof';
+import { analyseClaimVsProof, extractUrls, officialRegistry, registrableDomain } from './claim-proof';
 
 describe('claim vs proof', () => {
   it('flags an SBI claim whose link goes to a random domain', () => {
@@ -370,5 +370,147 @@ describe('danger pattern expansions', () => {
   });
   it('genuine enter-OTP-in-app still softened', () => {
     expect(analyseClaimVsProof('Open your banking app and enter the OTP shown there to confirm this payment.').dangerActions).toEqual([]);
+  });
+});
+
+describe('registry integrity', () => {
+  it('no alias belongs to two different brands and no domain is shared', () => {
+    const aliasOwner = new Map<string, string>();
+    const domainOwner = new Map<string, string>();
+    for (const brand of officialRegistry) {
+      for (const alias of brand.aliases) {
+        const key = alias.toLowerCase();
+        const owner = aliasOwner.get(key);
+        expect(owner === undefined || owner === brand.name, `alias "${alias}" claimed by ${owner} and ${brand.name}`).toBe(true);
+        aliasOwner.set(key, brand.name);
+      }
+      for (const domain of brand.domains) {
+        const owner = domainOwner.get(domain);
+        expect(owner === undefined || owner === brand.name, `domain "${domain}" claimed by ${owner} and ${brand.name}`).toBe(true);
+        domainOwner.set(domain, brand.name);
+      }
+    }
+  });
+
+  it.each([
+    ['ECI: voter ID update details at https://eci.gov.in/update', 'Election Commission of India (ECI)'],
+    ['NSE: demat verification notice at https://nseindia.com', 'NSE'],
+    ['DTDC: parcel tracking update at https://dtdc.in/track', 'DTDC'],
+    ['BSNL: broadband bill generated, view at https://bsnl.co.in', 'BSNL'],
+    ['UMANG: certificate service update at https://umang.gov.in', 'UMANG'],
+    ['Parivahan: licence application status at https://parivahan.gov.in', 'Parivahan'],
+  ])('genuine message claims its own brand, not Parivahan: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.claimedBrands.map((b) => b.name)).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it('fake ECI domain still mismatches against ECI itself', () => {
+    const result = analyseClaimVsProof('ECI: voter ID update mandatory at https://eci-update.xyz/form');
+    expect(result.mismatchedBrands).toContain('Election Commission of India (ECI)');
+  });
+});
+
+describe('genuine delivery OTP and in-app KYC softenings', () => {
+  it.each([
+    'Myntra order delivery: executive is nearby. Delivery OTP 482913 share pannavum. Do not pay extra charges.',
+    'Paytm: KYC pending. Open the official Paytm app, go to profile, and upload your Aadhaar card photo there.',
+  ])('does not flag: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+
+  it.each([
+    // No code supplied in the message: asking for a delivery OTP is the scam.
+    'Share the delivery OTP with our executive to confirm your parcel.',
+    // Mismatched link cancels the in-app courtesy.
+    'Paytm: upload your Aadhaar card photo in the app via https://paytm-kyc.xyz/upload',
+    'Amazon: delivery OTP 482913 share now at https://amazon-prize.click',
+  ])('still flags: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('global and extra Indian registry brands', () => {
+  it.each([
+    ['Google: account locked, verify now at https://google-verify.xyz', 'Google'],
+    ['DHL: parcel held at customs, pay at https://dhl-customs.click', 'DHL'],
+    ['Apple: iCloud account locked, unlock at https://apple-id-verify.top', 'Apple'],
+    ['Netflix: payment failed, update billing at https://netflix-billing.xyz', 'Netflix'],
+    ['Microsoft: account suspended, verify at https://microsoft-verify.click', 'Microsoft'],
+    ['NSDL: demat KYC expired, update at https://nsdl-kyc.xyz', 'NSDL'],
+    ['Dream11: wallet bonus expiring, claim at https://dream11-bonus.click', 'Dream11'],
+  ])('fake domain mismatches: %s', (text, brand) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands).toContain(brand);
+  });
+
+  it.each([
+    ['Google: security alert, review activity at https://google.com/alerts', 'Google'],
+    ['DHL: parcel out for delivery, track at https://dhl.com/track', 'DHL'],
+    ['Netflix: new sign-in to your account, details at https://netflix.com/account', 'Netflix'],
+    ['Ola: your cab ride is booked, details at https://olacabs.com/rides', 'Ola'],
+  ])('genuine domain matches: %s', (text, brand) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.matchedBrands).toContain(brand);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it.each([
+    'I ate an apple for lunch, meeting at 5.',
+    'Google it and send me the link please.',
+    'Ola! Long time no see, how are you?',
+  ])('everyday wording is not a brand claim: %s', (text) => {
+    expect(analyseClaimVsProof(text).claimedBrands).toEqual([]);
+  });
+});
+
+describe('overnight danger pattern additions', () => {
+  it.each([
+    ['Sir, what is the OTP you received? Tell me quickly.', 'Share OTP'],
+    ['OTP bhej dijiye, account band ho jayega.', 'Share OTP'],
+    ['Send me the one-time password now.', 'Share OTP'],
+    ['Pay 500 USDT to release your frozen trading account.', 'Pay in crypto'],
+    ['Send 0.1 BTC and receive 0.2 BTC back within one hour.', 'Pay in crypto'],
+    ['If the bank asks, say this is a family payment. Do not tell the bank the real purpose.', 'Lie to the bank'],
+    ['Turn off your antivirus and disable security protection, then login.', 'Turn off antivirus'],
+    ['Your SIM will be blocked in 2 hours. Press 1 to talk to the TRAI officer.', 'Press a key'],
+    ['Download this .exe file and run it to fix your bank app.', 'Install an APK'],
+  ])('flags: %s', (text, actionStart) => {
+    const actions = analyseClaimVsProof(text).dangerActions.map((d) => d.action);
+    expect(actions.some((a) => a.startsWith(actionStart))).toBe(true);
+  });
+
+  it.each([
+    'You sent 0.1 BTC to your wallet. Transaction confirmed.',
+    'Never pay in crypto to release a frozen account; report such calls.',
+    'Never disable your antivirus for anyone who calls you.',
+    'Press 1 for English, press 2 for Hindi.',
+    'Microsoft: download the installer setup.msi from https://microsoft.com/download',
+    'Beware: fraudsters say your SIM will be blocked and ask you to press 1 for an officer. It is a scam.',
+  ])('does not flag genuine/warning text: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+});
+
+describe('external-set false positive fixes', () => {
+  it.each([
+    'Ungal SBI account debited towards Amazon pay. Indha transaction-kaga ungaloda OTP yarukkum share pannadheenga.',
+    'Mee OTP evariki share cheyyakandi, bank adagadu.',
+    'Axis Bank Update: netbanking login from IP address 192.168.1.45. Neenga illana password change pannunga.',
+    'Payment reminder: Rs 3,050 due. Pay via BHIM UPI or visit https://www.bharti.com/pay',
+  ])('does not flag genuine text: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.dangerActions).toEqual([]);
+    expect(result.mismatchedBrands).toEqual([]);
+  });
+
+  it('public IP link is still a mismatched proof domain', () => {
+    const result = analyseClaimVsProof('SBI alert: verify your account at 185.220.1.5/login');
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+  });
+
+  it('BHIM as sender with a fake link still mismatches', () => {
+    const result = analyseClaimVsProof('BHIM UPI alert: verify your account at https://bhim-verify.xyz');
+    expect(result.mismatchedBrands).toContain('BHIM UPI');
   });
 });

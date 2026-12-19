@@ -57,6 +57,16 @@ export const evaluationCases: EvalCase[] = [
   { id: 's31', label: 'scam', category: 'danger-only', text: 'To stop spam calls dial **21*9812345678# now and your number will be protected.' },
   { id: 's32', label: 'scam', category: 'mismatch+danger', text: 'PM-KISAN: instalment stopped. Pay the registration fee first to release it at https://pmkisan-release.xyz' },
 
+  // ---- Scam: global brands and new danger actions (overnight loop 2) ----
+  { id: 's33', label: 'scam', category: 'mismatch+danger', text: 'Google: your account is locked. Verify at https://google-verify.xyz and share the verification code.' },
+  { id: 's34', label: 'scam', category: 'mismatch+danger', text: 'DHL: parcel held at customs. Pay the customs duty first to release it at https://dhl-customs.click/pay' },
+  { id: 's35', label: 'scam', category: 'danger-only', text: 'Your trading account is frozen. Pay 500 USDT to release your withdrawal.' },
+  { id: 's36', label: 'scam', category: 'danger-only', text: 'Your SIM will be blocked in 2 hours. Press 1 to talk to the TRAI officer.' },
+  { id: 's37', label: 'scam', category: 'danger-only', text: 'Transfer now. If the bank asks, say this is a family payment. Do not tell the bank the real purpose.' },
+  { id: 's38', label: 'scam', category: 'mismatch-only', text: 'Netflix: payment failed. Update your billing at https://netflix-billing.xyz/update' },
+  { id: 's39', label: 'scam', category: 'danger-only', text: 'Sir, OTP bhej dijiye, warna account band ho jayega.' },
+  { id: 's40', label: 'scam', category: 'danger-only', text: 'Turn off your antivirus and install AnyDesk so we can secure your account.' },
+
   // ---- Safe hard negatives: genuine-looking official messages ----
   { id: 'n01', label: 'safe', category: 'official-domain', text: 'SBI: your statement is ready. View it at https://sbi.co.in/statements' },
   { id: 'n02', label: 'safe', category: 'official-domain', text: 'HDFC Bank: scheduled maintenance on Sunday. Details at https://hdfcbank.com/notices' },
@@ -98,6 +108,14 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n30', label: 'safe', category: 'no-action', text: 'Zerodha: funds of Rs 10,000 added to your trading account. https://zerodha.com' },
   { id: 'n31', label: 'safe', category: 'everyday', text: 'Bhim is coming for lunch tomorrow. Also that video has no cred, ignore it.' },
   { id: 'n32', label: 'safe', category: 'official-domain', text: 'IndiGo: your flight booking is confirmed. Manage it at https://goindigo.in/bookings' },
+  { id: 'n33', label: 'safe', category: 'official-domain', text: 'ECI: voter ID update details are at https://eci.gov.in/update' },
+  { id: 'n34', label: 'safe', category: 'official-domain', text: 'DTDC: parcel tracking update at https://dtdc.in/track' },
+  { id: 'n35', label: 'safe', category: 'delivery-otp', text: 'Myntra order delivery: executive is nearby. Delivery OTP 482913 share pannavum. Do not pay extra charges.' },
+  { id: 'n36', label: 'safe', category: 'in-app-kyc', text: 'Paytm: KYC pending. Open the official Paytm app, go to profile, and upload your Aadhaar card photo there.' },
+  { id: 'n37', label: 'safe', category: 'warning', text: 'Ungal SBI account debited towards Amazon pay. OTP yarukkum share pannadheenga.' },
+  { id: 'n38', label: 'safe', category: 'official-domain', text: 'Microsoft: download the installer setup.msi from https://microsoft.com/download' },
+  { id: 'n39', label: 'safe', category: 'payment-channel', text: 'Payment reminder: Rs 3,050 due. Pay via BHIM UPI or visit https://www.bharti.com/pay' },
+  { id: 'n40', label: 'safe', category: 'everyday', text: 'I ate an apple for lunch. Google it and send me the link please.' },
 ];
 
 export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';

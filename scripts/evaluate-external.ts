@@ -4,7 +4,7 @@
  * The dataset itself is NOT committed to this repo. Download it from its
  * source (see docs/evaluation.md for links and licences), then run:
  *
- *   npx vite-node scripts/evaluate-external.ts <name>=<path.jsonl> [...]
+ *   npx vite-node --config vitest.config.ts scripts/evaluate-external.ts <name>=<path.jsonl> [...]
  *
  * Supported row shapes:
  *   - Kavach (rajehsravi332/kavach-india-scam-sms): prompt contains
@@ -15,9 +15,15 @@
  *
  * Modes match docs/evaluation.md: message-only = danger action present,
  * link-only = claimed-brand domain mismatch, claim-vs-proof = either.
+ * Two extra rows score the full local system (no Gemini): wording-only
+ * is the regulatory wording score alone, full-local adds the
+ * claim-vs-proof risk floor; both flag at risk score >= 45 (High Risk).
  */
 import { readFileSync } from 'node:fs';
 import { analyseClaimVsProof, extractUrls } from '../lib/analysis/claim-proof';
+import { extractClaimsLocally } from '../lib/analysis/claims';
+import { claimProofRiskFloor } from '../lib/analysis/report';
+import { calculateScoreAndViolations } from '../lib/analysis/scoring';
 import { runAblation, type EvalCase } from '../lib/analysis/evaluation-dataset';
 
 interface LoadedSet {
@@ -88,6 +94,29 @@ function report(set: LoadedSet): void {
     console.log(
       `| ${r.mode} | ${r.truePositives} | ${r.falsePositives} | ${r.trueNegatives} | ` +
         `${r.falseNegatives} | ${pct(r.accuracy)} | ${pct(r.precision)} | ${pct(r.recall)} | ${pct(r.f1)} |`,
+    );
+  }
+  // Full local system (no Gemini): regulatory wording score, with and
+  // without the claim-vs-proof floor, flagged at High Risk (>= 45).
+  for (const mode of ['wording-only', 'full-local'] as const) {
+    let tp = 0, fp = 0, tn = 0, fn = 0;
+    for (const c of set.cases) {
+      const wording = calculateScoreAndViolations(c.text, extractClaimsLocally(c.text), []).score.riskScore;
+      const score = mode === 'full-local'
+        ? Math.max(wording, claimProofRiskFloor(analyseClaimVsProof(c.text)))
+        : wording;
+      const flagged = score >= 45;
+      if (flagged && c.label === 'scam') tp++;
+      else if (flagged) fp++;
+      else if (c.label === 'safe') tn++;
+      else fn++;
+    }
+    const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
+    const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
+    const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+    console.log(
+      `| ${mode} | ${tp} | ${fp} | ${tn} | ${fn} | ${pct((tp + tn) / set.cases.length)} | ` +
+        `${pct(precision)} | ${pct(recall)} | ${pct(f1)} |`,
     );
   }
 
