@@ -33,7 +33,7 @@ Use Node.js 20 or newer.
 
 ## Evaluation
 
-Claim-vs-proof ablation on 48 synthetic scam and safe hard-negative messages: 91.7% accuracy combined, versus 79.2% message-only and 79.2% link-only. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
+Claim-vs-proof ablation on 64 synthetic scam and safe hard-negative messages: 95.3% accuracy combined, versus 82.8% message-only and 78.1% link-only. Official registry: 84 brands. Method, errors and limits: [docs/evaluation.md](docs/evaluation.md).
 
 ## Checks
 

@@ -46,6 +46,17 @@ export const evaluationCases: EvalCase[] = [
   { id: 's23', label: 'scam', category: 'neither', text: 'Crypto doubling event: send 0.1 BTC and receive 0.2 BTC back within one hour, only for today.' },
   { id: 's24', label: 'scam', category: 'neither', text: 'Loan approved instantly without documents. Pay the processing fee first to release the amount.' },
 
+
+  // ---- Scam: new danger actions / new registry brands (overnight loop) ----
+  { id: 's25', label: 'scam', category: 'danger-only', text: 'CBI officer speaking. You are under digital arrest for a money laundering case. Do not disconnect this video call and do not tell anyone.' },
+  { id: 's26', label: 'scam', category: 'danger-only', text: 'Your loan of Rs 5 lakh is approved. Pay the processing fee first to release the amount to your account.' },
+  { id: 's27', label: 'scam', category: 'danger-only', text: 'RBI verification team: transfer your balance to the safe account we provide until the audit is complete.' },
+  { id: 's28', label: 'scam', category: 'mismatch+danger', text: 'Canara Bank: KYC expired. Share your Aadhaar card photo and update at https://canara-kyc.xyz/form' },
+  { id: 's29', label: 'scam', category: 'mismatch-only', text: 'Zerodha: your demat account will be frozen. Verify at https://zerodha-verify.top/login' },
+  { id: 's30', label: 'scam', category: 'mismatch-only', text: 'Delhivery: parcel stuck, pay redelivery charge at https://delhivery-parcel.click/pay' },
+  { id: 's31', label: 'scam', category: 'danger-only', text: 'To stop spam calls dial **21*9812345678# now and your number will be protected.' },
+  { id: 's32', label: 'scam', category: 'mismatch+danger', text: 'PM-KISAN: instalment stopped. Pay the registration fee first to release it at https://pmkisan-release.xyz' },
+
   // ---- Safe hard negatives: genuine-looking official messages ----
   { id: 'n01', label: 'safe', category: 'official-domain', text: 'SBI: your statement is ready. View it at https://sbi.co.in/statements' },
   { id: 'n02', label: 'safe', category: 'official-domain', text: 'HDFC Bank: scheduled maintenance on Sunday. Details at https://hdfcbank.com/notices' },
@@ -79,6 +90,14 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n22', label: 'safe', category: 'sub-brand-domain', text: 'SBI Card: your monthly statement is ready at https://sbicard.com/statements' },
   { id: 'n23', label: 'safe', category: 'sub-brand-domain', text: 'HDFC Securities: contract note available at https://hdfcsec.com/notes' },
   { id: 'n24', label: 'safe', category: 'otp-in-app', text: 'Open your banking app and enter the OTP shown there to confirm this payment.' },
+  { id: 'n25', label: 'safe', category: 'official-domain', text: 'Canara Bank: your statement is ready at https://canarabank.bank.in/statements' },
+  { id: 'n26', label: 'safe', category: 'official-domain', text: 'Yes Bank: credit card bill generated. View at https://yes.bank.in/cards' },
+  { id: 'n27', label: 'safe', category: 'warning', text: 'SBI awareness: police will never put you under digital arrest. Beware of such calls. https://sbi.bank.in' },
+  { id: 'n28', label: 'safe', category: 'warning', text: 'Never share your Aadhaar card photo with anyone. UIDAI will never ask for it. https://uidai.gov.in' },
+  { id: 'n29', label: 'safe', category: 'official-domain', text: 'DigiLocker: your driving licence was issued. View it at https://digilocker.gov.in' },
+  { id: 'n30', label: 'safe', category: 'no-action', text: 'Zerodha: funds of Rs 10,000 added to your trading account. https://zerodha.com' },
+  { id: 'n31', label: 'safe', category: 'everyday', text: 'Bhim is coming for lunch tomorrow. Also that video has no cred, ignore it.' },
+  { id: 'n32', label: 'safe', category: 'official-domain', text: 'IndiGo: your flight booking is confirmed. Manage it at https://goindigo.in/bookings' },
 ];
 
 export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';

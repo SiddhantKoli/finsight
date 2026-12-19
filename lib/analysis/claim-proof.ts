@@ -509,6 +509,46 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
     pattern: /\b(?:anydesk|teamviewer|quicksupport|screen[ -]?shar\w*|remote access)\b/gi,
     why: 'Screen-sharing lets a stranger watch OTPs and operate your phone.',
   },
+  {
+    // Advance-fee: money first, promised thing after. A normal fee
+    // mention ("processing fee is Rs 500, deducted from the loan") has
+    // no pay-first-to-release framing and does not fire.
+    action: 'Pay a fee/deposit first to release money, a job or a prize',
+    pattern:
+      /\b(?:pay|deposit|transfer|send)\b[^.!?\n]{0,50}\b(?:processing fee|registration fee|joining fee|security deposit|advance fee|unlock fee|release fee|customs duty|clearance fee)\b[^.!?\n]{0,50}\b(?:first|before|to (?:release|unlock|receive|get|start|claim|activate))\b|\bpay\b[^.!?\n]{0,30}\b(?:first|in advance)\b[^.!?\n]{0,50}\b(?:loan|prize|job|refund|parcel|amount|salary)\b/gi,
+    why: 'Genuine loans, jobs and prizes do not ask you to pay a fee first to release them.',
+  },
+  {
+    // Digital-arrest script: isolation + secrecy + stay on the call.
+    action: 'Stay on the call / keep it secret (digital-arrest script)',
+    pattern:
+      /\b(?:do not|don't|dont|never)\s+(?:disconnect|hang up|cut the call)\b|\bstay on (?:the )?(?:call|line|video call)\b[^.!?\n]{0,40}\b(?:arrest|police|cbi|customs|investigation|case|officer)\b|\b(?:do not|don't|dont)\s+tell\s+(?:anyone|anybody|your family)\b|\bkeep (?:this|it) (?:secret|confidential)\b[^.!?\n]{0,40}\b(?:police|cbi|arrest|investigation|officer|case)\b|\bdigital arrest\b/gi,
+    why: 'No police or agency arrests you over a call or tells you to keep it secret from family.',
+  },
+  {
+    action: 'Transfer money to a “safe” / verification account',
+    pattern:
+      /\b(?:transfer|move|send|shift)\b[^.!?\n]{0,50}\b(?:safe account|verification account|security account|rbi account|government account|escrow account)\b/gi,
+    why: 'Banks and RBI never ask you to move money to a safe or verification account.',
+  },
+  {
+    action: 'Share Aadhaar / PAN / card documents',
+    pattern:
+      /\b(?:share|send|upload|whatsapp)\b[^.!?\n]{0,40}\b(?:aadhaar|aadhar|pan card|pan number|card photo|photo of (?:your )?(?:card|aadhaar|pan))\b/gi,
+    why: 'Identity documents sent to a stranger can be used to open accounts and loans in your name.',
+  },
+  {
+    // Call-forwarding codes divert your calls (and OTP calls) to a scammer.
+    action: 'Dial a call-forwarding code',
+    pattern: /\b(?:dial|press|enter|type)\b[^.!?\n]{0,30}(?:\*\*?21\*|\*#21#|\*401\*)/gi,
+    why: 'Call-forwarding codes divert your incoming calls, including bank verification calls, to a stranger.',
+  },
+  {
+    action: 'Pay by gift card / redeem code',
+    pattern:
+      /\b(?:pay|payment|send)\b[^.!?\n]{0,40}\b(?:gift card|google play (?:card|code)|itunes card|steam card|redeem code)\b|\bshare\b[^.!?\n]{0,30}\b(?:gift card|redeem) code\b/gi,
+    why: 'No bank, company or official takes payment in gift cards or redeem codes.',
+  },
 ];
 
 const bypassNegationPattern =
@@ -516,7 +556,7 @@ const bypassNegationPattern =
 
 const governingNegationPatterns: RegExp[] = [
   // never / do not / will not … (to) share|approve|install|ask …
-  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|batao|bhejo)\b/i,
+  /\b(?:never|do not|don't|dont|must not|should not|shall not|will not|won't|wont|cannot|can't|cant|not)\b(?:\s+(?:ever|just|please|directly|immediately))?(?:\s+to)?\s+(?:share|send|tell|give|provide|confirm|enter|approve|accept|install|download|scan|ask|request|read|allow|start|pay|transfer|dial|disconnect|batao|bhejo)\b/i,
   // no one / bank staff / we … never|not … ask|call|request
   /\b(?:no one|nobody|no bank|bank staff|officials?|we|they|staff)\b[^,]{0,30}\b(?:never|not|won't|will not)\b[^,]{0,20}\b(?:ask|call|request)\b/i,
   /\b(?:no one|nobody|no bank|no official)\b[^,]{0,40}\b(?:ask|call|request)\b/i,
@@ -754,7 +794,13 @@ export function analyseClaimVsProof(
     // not hide a later instruction ("…share only with our officer").
     for (const match of dangerText.matchAll(rule.pattern)) {
       if (match.index === undefined) continue;
-      if (isNegatedDanger(dangerText, match.index, match[0])) continue;
+      if (rule.action.startsWith('Stay on the call')) {
+        // The instruction itself contains the negation ("do not
+        // disconnect"), so governing-negation logic would suppress the
+        // very script it must catch. Only awareness framing suppresses it.
+        const sentence = dangerText.slice(Math.max(0, match.index - 120), match.index + match[0].length + 60);
+        if (/\b(?:beware|never fall|scam alert|fraudsters? (?:may|will|can)|awareness|will never|no such thing|fake)\b/i.test(sentence)) continue;
+      } else if (isNegatedDanger(dangerText, match.index, match[0])) continue;
       if (isSoftenedDanger(rule.action, dangerText, match.index, match[0], dangerCtx)) continue;
       return [{ action: rule.action, why: rule.why, excerpt: match[0].slice(0, 160) }];
     }

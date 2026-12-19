@@ -3,8 +3,8 @@ import { evaluationCases, runAblation } from './evaluation-dataset';
 
 describe('claim-vs-proof evaluation set', () => {
   it('has balanced scam and safe hard-negative cases', () => {
-    expect(evaluationCases.filter((c) => c.label === 'scam')).toHaveLength(24);
-    expect(evaluationCases.filter((c) => c.label === 'safe')).toHaveLength(24);
+    expect(evaluationCases.filter((c) => c.label === 'scam')).toHaveLength(32);
+    expect(evaluationCases.filter((c) => c.label === 'safe')).toHaveLength(32);
   });
 
   it('claim-vs-proof beats message-only and link-only ablations', () => {
