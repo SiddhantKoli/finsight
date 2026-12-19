@@ -14,13 +14,17 @@ describe('Gemini model default', () => {
   it('calls the Flash-Lite model id when GEMINI_MODEL is not set', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key-not-real');
     vi.stubEnv('GEMINI_MODEL', '');
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }),
-    }));
+    let requestedUrl = '';
+    const fetchMock = vi.fn(async (url: string) => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }),
+      };
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(askGemini([{ parts: [{ text: 'hi' }] }])).resolves.toBe('{"ok":true}');
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-2.5-flash-lite:generateContent');
+    expect(requestedUrl).toContain('/models/gemini-2.5-flash-lite:generateContent');
   });
 });
