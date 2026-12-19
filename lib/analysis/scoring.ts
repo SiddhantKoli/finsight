@@ -196,7 +196,14 @@ export function calculateScoreAndViolations(
   }
 
   // 5. Artificial Urgency / FOMO / Dark Patterns Check
-  const hasUrgency = /\b(?:last chance|only today|limited slots?|act now|hurry|don.t miss out|join before midnight|closing soon)\b/i.test(textLower);
+  // Urgency/referral are weak modifiers, not fraud evidence on their
+  // own: a flight sale or gym batch saying "hurry, limited slots" is
+  // not a financial scam. They only count in financial context, and
+  // below they cannot lift a message with no hard signal out of Low.
+  const financialContext =
+    /\b(?:invest\w*|returns?|profit|earn\w*|trading|stocks?|shares?|loans?|scheme|deposits?|funds?|crypto|forex|income|prize|money|bank|account|upi|payments?|cashback|interest)\b/i.test(textLower);
+  const hasUrgency = financialContext &&
+    /\b(?:last chance|only today|limited slots?|act now|hurry|don.t miss out|join before midnight|closing soon)\b/i.test(textLower);
   if (hasUrgency) {
     totalRisk += 15;
     breakdown.push({
@@ -224,7 +231,8 @@ export function calculateScoreAndViolations(
   }
 
   // 6. Referral Incentives & Pyramid Networks
-  const hasReferral = /\b(?:affiliate|referral|use my code|promo code|invite friends|refer and earn)\b/i.test(textLower);
+  const hasReferral = financialContext &&
+    /\b(?:affiliate|referral|use my code|promo code|invite friends|refer and earn)\b/i.test(textLower);
   if (hasReferral) {
     totalRisk += 15;
     breakdown.push({
@@ -293,6 +301,14 @@ export function calculateScoreAndViolations(
       url: top.doc.officialUrl,
     });
   }
+
+  // Weak-signal cap (precision): urgency + referral + missing
+  // disclosure are warning modifiers. Without a hard signal
+  // (guaranteed returns, personal payment, unregistered advice, or
+  // forex promotion) they stay Low Risk — a genuine bank refer-and-earn
+  // or sale message must never reach Moderate/High on modifiers alone.
+  const hasHardSignal = hasGuaranteed || hasPersonalPayment || hasForex || (hasInvestmentAdvice && !hasRegistration);
+  if (!hasHardSignal) totalRisk = Math.min(totalRisk, 15);
 
   const riskScore = Math.min(100, Math.max(0, totalRisk));
   const credibilityScore = Math.max(0, 100 - riskScore);

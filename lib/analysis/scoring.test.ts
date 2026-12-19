@@ -138,4 +138,22 @@ describe('scoring false positives', () => {
     expect(scoreOf('Guaranteed income scheme: invest Rs 10,000, get guaranteed returns monthly. Send money to this UPI ID.').score.riskScore).toBeGreaterThanOrEqual(45);
     expect(scoreOf('Our pension plan gives guaranteed 30% monthly income, double your money in a year.').score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('fail');
   });
+
+  it('urgency and referral alone stay Low Risk on genuine offers', () => {
+    for (const text of [
+      'HDFC Bank: Refer and earn Rs 500 for every friend who opens an account. Hurry, offer only today! Use my code HDFC500 at hdfcbank.com',
+      'Amazon sale: only today, hurry, do not miss out. Use promo code SALE50. Refer and earn cashback.',
+      'IndiGo: closing soon! Last chance to book flights from Rs 1,499. Hurry, limited slots at goindigo.in',
+      'Join our gym today. Joining fee Rs 999 and admin fee Rs 499. Limited slots for morning batch, act now!',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.riskScore).toBeLessThan(20);
+      expect(result.score.riskLevel).toBe('Low Risk');
+    }
+  });
+
+  it('urgency still adds risk on top of a hard scam signal', () => {
+    const result = scoreOf('Guaranteed 30% monthly returns. Limited slots, act now, use my code VIP50 and refer and earn!');
+    expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+  });
 });
