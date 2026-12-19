@@ -634,6 +634,19 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
     // Amazon delivery OTP given to the delivery partner, when the link
     // really is Amazon's.
     if (ctx.primaryName === 'Amazon India' && ctx.matched && /\bdelivery\b/i.test(window)) return true;
+    // Courier delivery OTP where the message itself supplies the code
+    // ("Delivery OTP 482913, share with the executive"): sharing a code
+    // the sender already gave you is the genuine handover pattern, unlike
+    // a scammer asking you to read out a bank OTP they triggered. Only
+    // when there is no mismatched link (checked above) and the code is
+    // present in the message next to the delivery wording.
+    if (/\bdelivery\b/i.test(window) && /\b\d{4,6}\b/.test(window) && /\botp\b/i.test(window)) return true;
+  }
+  if (action === 'Share Aadhaar / PAN / card documents') {
+    // Uploading KYC documents inside the official app is the genuine
+    // flow; sending them to a person on WhatsApp is not. A mismatched
+    // link cancels this courtesy (checked above).
+    if (/\b(?:official|your)\s+(?:\w+\s+)?app\b|\bin the app\b|\bapp mein\b/i.test(window)) return true;
   }
   if (action === 'Approve a UPI collect / payment request') {
     // Approving a UPI request inside your own payment app, with a matched

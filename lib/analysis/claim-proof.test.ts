@@ -411,3 +411,22 @@ describe('registry integrity', () => {
     expect(result.mismatchedBrands).toContain('Election Commission of India (ECI)');
   });
 });
+
+describe('genuine delivery OTP and in-app KYC softenings', () => {
+  it.each([
+    'Myntra order delivery: executive is nearby. Delivery OTP 482913 share pannavum. Do not pay extra charges.',
+    'Paytm: KYC pending. Open the official Paytm app, go to profile, and upload your Aadhaar card photo there.',
+  ])('does not flag: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+
+  it.each([
+    // No code supplied in the message: asking for a delivery OTP is the scam.
+    'Share the delivery OTP with our executive to confirm your parcel.',
+    // Mismatched link cancels the in-app courtesy.
+    'Paytm: upload your Aadhaar card photo in the app via https://paytm-kyc.xyz/upload',
+    'Amazon: delivery OTP 482913 share now at https://amazon-prize.click',
+  ])('still flags: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.length).toBeGreaterThan(0);
+  });
+});
