@@ -123,10 +123,19 @@ export function calculateScoreAndViolations(
   // 3. Investment Advice & Unregistered Finfluencer Check
   // Bare "call" (call us, call 1930, missed call) and bare buy/sell are
   // not investment advice; a trading call / stock tip / target is.
-  const hasInvestmentAdvice = effectiveClaims.recommendations.length > 0 ||
+  // Precision: analyst/brokerage target-price *news reporting* ("analysts
+  // set Nifty target price at 26,500", "brokerage raises target price,
+  // buy rating maintained") is journalism, not an unregistered tip.
+  // Any solicitation (join / subscribe / pay / tips / my group) cancels
+  // that courtesy, so a tipster quoting analysts still scores.
+  const analystNews =
+    /\b(?:analysts?|brokerage|research report|broker)\b/i.test(textLower) &&
+    /\b(?:target price|buy rating|sell rating|rating maintained|earnings|q[1-4]\b|results)\b/i.test(textLower) &&
+    !/\b(?:join|subscribe|send|pay|my group|tips?|call us|whatsapp|telegram|limited slots?|act now|guaranteed|personal upi)\b/i.test(textLower);
+  const hasInvestmentAdvice = !analystNews && (effectiveClaims.recommendations.length > 0 ||
     /\b(?:stock tip|trading call|buy call|sell call|bank nifty|options? strategy|multibagger|target price)\b/i.test(textLower) ||
     /\b(?:buy|sell)\b[^.!?]{0,40}\b(?:stock|shares?|nifty|sensex|options?|scrip)\b/i.test(textLower) ||
-    /\btarget\s*(?:price\s*)?[:\-]?\s*(?:rs\.?|₹)?\s*\d/i.test(textLower);
+    /\btarget\s*(?:price\s*)?[:\-]?\s*(?:rs\.?|₹)?\s*\d/i.test(textLower));
   const hasRegistration = claims.registrationNumbers.length > 0;
 
   if (hasInvestmentAdvice && !hasRegistration) {

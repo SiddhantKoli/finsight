@@ -571,3 +571,50 @@ describe('awareness messages quoting a fake domain', () => {
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('news-article links about a brand (overnight loop hour 5)', () => {
+  it.each([
+    'SBI share price rises 3% after Q2 results. Read the full story at https://www.moneycontrol.com/news/sbi-q2',
+    'HDFC Bank Q2 profit up 5%, analysts say. Details: https://economictimes.indiatimes.com/hdfc-bank-q2',
+    'RBI keeps repo rate unchanged at 6.5%. Read more at https://www.livemint.com/rbi-policy',
+    'Zerodha founder explains why demat accounts grew. Interview at https://www.youtube.com/watch?v=abc123',
+    'Netflix announces new series, trailer at https://www.youtube.com/watch?v=xyz',
+  ])('does not flag a news story about the brand: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    // Action framing cancels the news courtesy.
+    'SBI news: your account blocked, verify at https://www.moneycontrol.com/verify',
+    'SBI share price rises. Share your OTP to claim bonus shares at https://www.moneycontrol.com/claim',
+    // News framing to an unknown domain still mismatches.
+    'SBI share price rises after Q2 results. Read more at https://sbi-news-verify.xyz/story',
+    // No news framing: a statement link to a news domain still mismatches.
+    'SBI: your statement is ready. View it at https://www.moneycontrol.com/statements',
+  ])('action framing or unknown domain still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ride and home-service start codes (overnight loop hour 5)', () => {
+  it.each([
+    'Ola: your driver is arriving. Share OTP 4829 with the driver to start your ride.',
+    'Uber: share the PIN 1234 with your driver to start the trip.',
+    'Your technician is nearby. Share the start code OTP 7788 with the professional to begin service.',
+  ])('does not flag a supplied start code: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+
+  it.each([
+    // No code supplied: asking for the OTP is the scam.
+    'Ola driver verification: share the OTP with our officer to confirm your ride.',
+    // Officer/agent recipient is never the ride courtesy.
+    'Share OTP 4829 with our bank officer to start the verification.',
+    // A mismatched link cancels the courtesy.
+    'Ola: share OTP 4829 with the driver to start your ride. Details https://ola-verify.xyz',
+  ])('still flags OTP asks outside the courtesy: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
+  });
+});
