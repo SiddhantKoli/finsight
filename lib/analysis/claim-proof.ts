@@ -522,14 +522,14 @@ export function detectPhotoBrands(ocrText: string): BrandMention[] {
 /* Danger actions, with negation checked on every match.              */
 /* ------------------------------------------------------------------ */
 
-const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|de do|dedo|share karo)`;
-const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|verification code|security code|card number)`;
+const otpVerb = String.raw`(?:share|send|tell|give|provide|confirm|enter|read out|ask(?:\s+for)?|request|batao|bataiye|bata do|batana|bhejo|bhej do|bhej dijiye|bata dijiye|de dijiye|dijiye|de do|dedo|share karo)`;
+const otpObject = String.raw`(?:otp|mpin|tpin|upi pin|pin|cvv|password|passcode|one[- ]time (?:password|code|pin)|verification code|security code|sms code|authentication code|card number)`;
 
 const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Share OTP / PIN / CVV',
     pattern: new RegExp(
-      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|de do|dedo|share karo)\b|\benter\b[^.!?\n]{0,30}\b${otpObject}\b[^.!?\n]{0,40}\b(?:receive|refund|cashback|credited|prize)\b`,
+      String.raw`\b${otpVerb}\b[^.!?\n]{0,40}\b${otpObject}\b|\b${otpObject}\b[^.!?\n]{0,30}\b(?:share|send|tell|give|provide|confirm|read out|batao|bataiye|bata do|bhejo|bhej do|bhej dijiye|bata dijiye|dijiye|de do|dedo|share karo)\b|\benter\b[^.!?\n]{0,30}\b${otpObject}\b[^.!?\n]{0,40}\b(?:receive|refund|cashback|credited|prize)\b|\bwhat(?:'s| is)\s+(?:the|your)\s+${otpObject}\b`,
       'gi',
     ),
     why: 'Banks and officials never need your OTP, PIN, CVV or password.',
@@ -546,7 +546,7 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
   {
     action: 'Install an APK / app from a link',
     pattern:
-      /\.apk\b|\b(?:download|install)\b[^.!?\n]{0,40}\b(?:apk|app)\b[^.!?\n]{0,40}\b(?:link|below|here)\b|\b(?:download|install) karo\b[^.!?\n]{0,30}\b(?:app|apk|link)\b/gi,
+      /\.(?:apk|exe|msi|dmg|bat|scr)\b|\b(?:download|install|run|open)\b[^.!?\n]{0,40}\b(?:apk|app|exe|msi|file)\b[^.!?\n]{0,40}\b(?:link|below|here)\b|\b(?:download|install) karo\b[^.!?\n]{0,30}\b(?:app|apk|link)\b/gi,
     why: 'Apps installed from message links can steal OTPs and banking access.',
   },
   {
@@ -593,6 +593,37 @@ const dangerRules: { action: string; pattern: RegExp; why: string }[] = [
     pattern:
       /\b(?:pay|payment|send)\b[^.!?\n]{0,40}\b(?:gift card|google play (?:card|code)|itunes card|steam card|redeem code)\b|\bshare\b[^.!?\n]{0,30}\b(?:gift card|redeem) code\b/gi,
     why: 'No bank, company or official takes payment in gift cards or redeem codes.',
+  },
+  {
+    // Crypto payment to unlock/release/verify: irreversible by design.
+    // A plain "you sent 0.1 BTC" receipt or price discussion has no
+    // pay-to-release framing and does not fire.
+    action: 'Pay in crypto / USDT to release or unlock money',
+    pattern:
+      /\b(?:pay|send|transfer|deposit)\b[^!?\n]{0,50}\b(?:usdt|btc|bitcoin|ethereum|crypto(?:currency)?)\b[^!?\n]{0,50}\b(?:release|unlock|verify|verification|frozen|unfreeze|withdraw|fee|activate)\b|\bsend\b[^!?\n]{0,40}\b(?:btc|bitcoin|usdt|crypto)\b[^!?\n]{0,50}\b(?:receive|get back|double|return)\b/gi,
+    why: 'No bank, exchange or official asks for crypto to release or unlock your own money; crypto payments cannot be reversed.',
+  },
+  {
+    // Bank-coaching script: the scammer pre-answers the bank's fraud
+    // questions ("say it is a family payment, do not tell them why").
+    action: 'Lie to the bank about the payment (coaching script)',
+    pattern:
+      /\b(?:do not|don't|dont|never)\s+tell\s+(?:the\s+)?bank\b|\bsay\s+(?:it is|this is|it's|its)\s+(?:a\s+)?(?:family|personal|friend|relative)\s+(?:payment|transfer|matter)\b|\bif\s+(?:the\s+)?bank\s+asks\b[^.!?\n]{0,60}\bsay\b/gi,
+    why: 'A genuine bank or official never coaches you to hide the real purpose of a payment from your own bank.',
+  },
+  {
+    action: 'Turn off antivirus / security protection',
+    pattern:
+      /\b(?:turn off|disable|switch off|uninstall|remove)\b[^.!?\n]{0,40}\b(?:antivirus|anti-virus|security|play protect|firewall|protection)\b/gi,
+    why: 'Turning off security protection is how malware and remote-access scams get past your phone or computer defences.',
+  },
+  {
+    // SIM-block IVR script: "your SIM will be blocked, press 1 to talk
+    // to the officer". Genuine IVR menus have no block threat or officer.
+    action: 'Press a key for a fake officer (SIM-block script)',
+    pattern:
+      /\b(?:sim|mobile number|number)\b[^.!?\n]{0,40}\b(?:blocked|deactivated|disconnected)\b[^.!?\n]{0,60}\bpress\s*\d\b|\bpress\s*\d\b[^.!?\n]{0,40}\b(?:trai|police|cbi|customs|officer)\b/gi,
+    why: 'TRAI and police do not block your SIM over a call or ask you to press a key to reach an officer.',
   },
 ];
 
@@ -692,6 +723,12 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
     // flow; sending them to a person on WhatsApp is not. A mismatched
     // link cancels this courtesy (checked above).
     if (/\b(?:official|your)\s+(?:\w+\s+)?app\b|\bin the app\b|\bapp mein\b/i.test(window)) return true;
+  }
+  if (action === 'Install an APK / app from a link') {
+    // A desktop installer (.exe/.msi/.dmg) linked from the claimed
+    // brand's own official domain is a normal software download. An APK
+    // is never softened: banks and officials do not distribute APKs.
+    if (ctx.matched && /\.(?:exe|msi|dmg)\b/i.test(window) && !/\.apk\b/i.test(window)) return true;
   }
   if (action === 'Approve a UPI collect / payment request') {
     // Approving a UPI request inside your own payment app, with a matched
@@ -854,7 +891,11 @@ export function analyseClaimVsProof(
     // not hide a later instruction ("…share only with our officer").
     for (const match of dangerText.matchAll(rule.pattern)) {
       if (match.index === undefined) continue;
-      if (rule.action.startsWith('Stay on the call')) {
+      if (
+        rule.action.startsWith('Stay on the call') ||
+        rule.action.startsWith('Lie to the bank') ||
+        rule.action.startsWith('Press a key')
+      ) {
         // The instruction itself contains the negation ("do not
         // disconnect"), so governing-negation logic would suppress the
         // very script it must catch. Only awareness framing suppresses it.

@@ -463,3 +463,31 @@ describe('global and extra Indian registry brands', () => {
     expect(analyseClaimVsProof(text).claimedBrands).toEqual([]);
   });
 });
+
+describe('overnight danger pattern additions', () => {
+  it.each([
+    ['Sir, what is the OTP you received? Tell me quickly.', 'Share OTP'],
+    ['OTP bhej dijiye, account band ho jayega.', 'Share OTP'],
+    ['Send me the one-time password now.', 'Share OTP'],
+    ['Pay 500 USDT to release your frozen trading account.', 'Pay in crypto'],
+    ['Send 0.1 BTC and receive 0.2 BTC back within one hour.', 'Pay in crypto'],
+    ['If the bank asks, say this is a family payment. Do not tell the bank the real purpose.', 'Lie to the bank'],
+    ['Turn off your antivirus and disable security protection, then login.', 'Turn off antivirus'],
+    ['Your SIM will be blocked in 2 hours. Press 1 to talk to the TRAI officer.', 'Press a key'],
+    ['Download this .exe file and run it to fix your bank app.', 'Install an APK'],
+  ])('flags: %s', (text, actionStart) => {
+    const actions = analyseClaimVsProof(text).dangerActions.map((d) => d.action);
+    expect(actions.some((a) => a.startsWith(actionStart))).toBe(true);
+  });
+
+  it.each([
+    'You sent 0.1 BTC to your wallet. Transaction confirmed.',
+    'Never pay in crypto to release a frozen account; report such calls.',
+    'Never disable your antivirus for anyone who calls you.',
+    'Press 1 for English, press 2 for Hindi.',
+    'Microsoft: download the installer setup.msi from https://microsoft.com/download',
+    'Beware: fraudsters say your SIM will be blocked and ask you to press 1 for an officer. It is a scam.',
+  ])('does not flag genuine/warning text: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
+  });
+});
