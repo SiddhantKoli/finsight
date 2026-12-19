@@ -514,3 +514,25 @@ describe('external-set false positive fixes', () => {
     expect(result.mismatchedBrands).toContain('BHIM UPI');
   });
 });
+
+describe('merchant-domain and casual-mention precision (overnight loop hour 3)', () => {
+  it.each([
+    'SBI: Rs 1,499 debited from your account towards Amazon purchase. Order details https://amazon.in/orders',
+    'HDFC Bank: Rs 899 spent on your card at Swiggy. View order https://swiggy.com/orders',
+    'Hey, I ordered shoes from Myntra yesterday, but this one on https://amazon.in/dp/123 looks better',
+    'TRAI: report spam calls on https://trai.gov.in or Sanchar Saathi app.',
+  ])('does not flag genuine merchant/casual text: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    'SBI alert: verify your Amazon refund by sharing OTP at https://amazon.in/refund',
+    'SBI: your account blocked. Verify at https://amazon.in/verify and share OTP',
+    'Myntra: claim refund at https://amazon.in/claim',
+    'SBI: Rs 1,499 debited towards Amazon purchase. Verify at https://amazon-verify.xyz/orders',
+  ])('action framing or a fake merchant domain still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
