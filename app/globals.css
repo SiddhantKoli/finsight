@@ -657,3 +657,11 @@ body:has(.landing-hero) .site-header .theme-toggle:hover { background: var(--lan
 @media (prefers-reduced-motion: reduce) {
   .analysis-progress-track span, .analysis-disclosure summary > svg { transition: none; }
 }
+.report-scam { margin-top: 1.25rem; padding: 1rem 1.1rem; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--surface); }
+.report-scam-title { margin: 0; font-weight: 800; color: var(--ink); }
+.report-scam-copy { margin: .4rem 0 0; font-size: .86rem; line-height: 1.55; color: var(--muted); }
+.report-scam-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin-top: .8rem; font-size: .86rem; }
+.report-scam-save { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; border-radius: 8px; border: 1.5px solid var(--edge); background: #F7C948; color: #0B1B3A; font-weight: 800; cursor: pointer; }
+.report-scam-save[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+.report-scam-actions a { display: inline-flex; align-items: center; gap: .25rem; color: var(--teal); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.report-scam-export { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .8rem; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-weight: 700; cursor: pointer; }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, ArrowUpRight, Check, ChevronRight, CircleHelp, FileText, Scale, ShieldCheck } from 'lucide-react';
 import type { Report, Statement } from '@/lib/schemas/report';
+import { ReportScamButton } from '@/components/report-scam-button';
 
 const sections = [
   { id: 'takeaway', label: 'The takeaway' },
@@ -113,10 +114,15 @@ export function AnalysisView({ report }: { report: Report }) {
               </div>
               <div className="claim-proof-grid">
                 <div className="claim-proof-card">
-                  <p className="claim-proof-label">Claim card — who it says it is</p>
+                  {report.claimProof.source === 'photo'
+                    ? <p className="claim-proof-label">Photo brand check — brand/logo text read from your screenshot</p>
+                    : <p className="claim-proof-label">Claim card — who it says it is</p>}
                   {report.claimProof.claimedBrands.length > 0 ? (
                     <ul>{report.claimProof.claimedBrands.map((brand) => (
-                      <li key={brand.name}><strong>{brand.name}</strong><span>Official: {brand.officialDomains.join(', ')}</span></li>
+                      <li key={brand.name}><strong>{brand.name}</strong><span>Official: {brand.officialDomains.join(', ')}</span>
+                        {report.claimProof?.photoBrand?.detectedBrands.find((b) => b.name === brand.name) && (
+                          <span>Read in screenshot as “{report.claimProof.photoBrand.detectedBrands.find((b) => b.name === brand.name)?.matchedText}”</span>
+                        )}</li>
                     ))}</ul>
                   ) : <p>No known bank, government or company name was claimed.</p>}
                 </div>
@@ -138,6 +144,7 @@ export function AnalysisView({ report }: { report: Report }) {
                   ))}
                 </ul>
               )}
+              {report.claimProof.photoBrand && <p className="claim-proof-explanation">{report.claimProof.photoBrand.note}</p>}
               <p className="claim-proof-explanation">{report.claimProof.explanation}</p>
             </div>
           )}
@@ -263,6 +270,7 @@ export function AnalysisView({ report }: { report: Report }) {
           <ol className="analysis-actions">
             {report.checklist.map((item, index) => <li key={index}><span>{index + 1}</span><p>{item.text}</p></li>)}
           </ol>
+          <ReportScamButton report={report} />
           {report.regulatory.links.length > 0 && <div className="analysis-official-links"><h3>Official lookups</h3>{report.regulatory.links.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">{link.title} <ArrowUpRight size={15} aria-hidden="true" /></a>)}</div>}
         </section>
 
