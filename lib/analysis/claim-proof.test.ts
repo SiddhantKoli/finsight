@@ -358,3 +358,17 @@ describe('new danger actions', () => {
     expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
   });
 });
+
+describe('danger pattern expansions', () => {
+  it.each([
+    'Share your MPIN to verify the account.',
+    'Tell me the verification code you received.',
+    'Enter your UPI PIN to receive the refund.',
+    'Install RustDesk so our officer can check your phone.',
+  ])('flags: %s', (text) => {
+    expect(analyseClaimVsProof(text).dangerActions.length).toBeGreaterThan(0);
+  });
+  it('genuine enter-OTP-in-app still softened', () => {
+    expect(analyseClaimVsProof('Open your banking app and enter the OTP shown there to confirm this payment.').dangerActions).toEqual([]);
+  });
+});
