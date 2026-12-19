@@ -938,6 +938,22 @@ export function analyseClaimVsProof(
         });
       }
     }
+    // Awareness messages quote the fake domain they warn about
+    // ("fraudsters send 'share OTP at sbi-verify.xyz'. Never click.
+    // Report at sbi.co.in"). A quoted non-official domain is exempt
+    // only when the message also carries the claimed brand's official
+    // domain and an explicit never/do-not-click warning; an unquoted
+    // fake link, or a quote with no official link, still mismatches.
+    if (source === 'text' && nonOfficialDomains.length > 0 && hasAwarenessFraming(text)) {
+      const hasOfficialProof = proofDomains.some((d) => official.includes(d));
+      const clickWarning = /\b(?:never|do not|don't|dont)\s+(?:click|open|visit)\b/i.test(text);
+      if (hasOfficialProof && clickWarning) {
+        const quoted = [...text.matchAll(/['"“‘]([^'"”’]{4,})['"”’]/g)].map((m) => m[1].toLowerCase());
+        nonOfficialDomains = nonOfficialDomains.filter(
+          (domain) => !quoted.some((segment) => segment.includes(domain)),
+        );
+      }
+    }
     // An official decoy link does not cancel a fake one: any non-official
     // proof link for the claimed brand is a mismatch. A merchant-domain
     // courtesy above is neither a mismatch nor a match for the claimed

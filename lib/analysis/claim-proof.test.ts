@@ -554,3 +554,20 @@ describe('OTP gerund instructions vs gerund warnings', () => {
     expect(analyseClaimVsProof(text).dangerActions).toEqual([]);
   });
 });
+
+describe('awareness messages quoting a fake domain', () => {
+  it('quoted fake domain with official link and click warning is not a mismatch', () => {
+    const result = analyseClaimVsProof(
+      "SBI awareness: fraudsters send messages like 'your account is blocked, share OTP at sbi-verify.xyz'. Never click such links. Report at https://sbi.co.in",
+    );
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.dangerActions).toEqual([]);
+  });
+
+  it.each([
+    "SBI awareness: fraudsters send 'share OTP at sbi-verify.xyz'. Never click such links.",
+    'SBI awareness: never click https://sbi-verify.xyz, report at https://sbi.co.in',
+  ])('quote without official link, or unquoted fake link, still mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
