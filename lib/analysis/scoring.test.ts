@@ -82,4 +82,78 @@ describe('scoring false positives', () => {
     );
     expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
   });
+
+  it('does not flag genuine payment-app wording or a price-list fee', () => {
+    for (const text of [
+      'Send money to your family instantly with UPI on Google Pay. No charges.',
+      'Pay your electricity bill via PhonePe and get cashback. Send money to any UPI ID instantly.',
+      'Join our gym today. Joining fee Rs 999 and admin fee Rs 499 for the morning batch.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.breakdown.find((b) => b.category === 'Payment Channel & Fund Routing')?.status).toBe('pass');
+      expect(result.score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('still flags advance-fee and personal-channel payment scams', () => {
+    for (const text of [
+      'Work from home job: pay joining fee Rs 1,499 to my UPI ID to start earning.',
+      'Send money to this number for loan processing. Admin fee Rs 2,999 only today.',
+      'Guaranteed income scheme: send money to this UPI ID to activate your account.',
+    ]) {
+      expect(scoreOf(text).score.breakdown.find((b) => b.category === 'Payment Channel & Fund Routing')?.status).toBe('fail');
+    }
+  });
+
+  it('does not flag forex news or an RBI forex warning', () => {
+    for (const text of [
+      'India forex reserves rose to $650 billion this week, RBI data showed. Currency trading was range-bound.',
+      'RBI caution: binary options and forex trading on unauthorised platforms like Quotex and OctaFX is illegal. Avoid them.',
+      'Your FD maturity amount with assured returns of 7.5% will be credited tomorrow.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.riskScore).toBeLessThan(20);
+      expect(result.legalViolations).toEqual([]);
+    }
+  });
+
+  it('still flags forex and binary-options promotion', () => {
+    for (const text of [
+      'Trade forex with Quotex, deposit now and earn daily profit. Join before midnight, limited slots!',
+      'Binary options strategy: double your money in a week, act now, use my code VIP50.',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.breakdown.find((b) => b.category === 'FEMA & Authorized Platforms')?.deduction).toBe(30);
+      expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+    }
+  });
+
+  it('does not flag a regulated annuity describing guaranteed income', () => {
+    const result = scoreOf('LIC Jeevan Shanti annuity plan gives guaranteed income for life after a single premium. Pension starts immediately.');
+    expect(result.score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('pass');
+    expect(result.score.riskScore).toBeLessThan(20);
+  });
+
+  it('still flags guaranteed-income schemes and annuity wrappers with absurd returns', () => {
+    expect(scoreOf('Guaranteed income scheme: invest Rs 10,000, get guaranteed returns monthly. Send money to this UPI ID.').score.riskScore).toBeGreaterThanOrEqual(45);
+    expect(scoreOf('Our pension plan gives guaranteed 30% monthly income, double your money in a year.').score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('fail');
+  });
+
+  it('urgency and referral alone stay Low Risk on genuine offers', () => {
+    for (const text of [
+      'HDFC Bank: Refer and earn Rs 500 for every friend who opens an account. Hurry, offer only today! Use my code HDFC500 at hdfcbank.com',
+      'Amazon sale: only today, hurry, do not miss out. Use promo code SALE50. Refer and earn cashback.',
+      'IndiGo: closing soon! Last chance to book flights from Rs 1,499. Hurry, limited slots at goindigo.in',
+      'Join our gym today. Joining fee Rs 999 and admin fee Rs 499. Limited slots for morning batch, act now!',
+    ]) {
+      const result = scoreOf(text);
+      expect(result.score.riskScore).toBeLessThan(20);
+      expect(result.score.riskLevel).toBe('Low Risk');
+    }
+  });
+
+  it('urgency still adds risk on top of a hard scam signal', () => {
+    const result = scoreOf('Guaranteed 30% monthly returns. Limited slots, act now, use my code VIP50 and refer and earn!');
+    expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
+  });
 });

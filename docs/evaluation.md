@@ -285,3 +285,45 @@ cannot be used as a bypass:
   accuracy. External Kavach/Ushaar sets were not re-run this hour
   (datasets not retained on disk; merchant fix targets their
   remaining FP class and needs a re-download to confirm the count).
+
+## Overnight loop, fourth hour (20 December 2026, ~03:31 IST)
+
+Precision work moved to the regulatory wording scorer, which was
+false-alarming genuine messages at Moderate Risk (25-40/100):
+
+- **Payment channel:** "send money to your family / any UPI ID" (a
+  payment-app feature) and a gym's joining/admin fee price list no
+  longer score. Money to a specific person's UPI/account/number, or
+  an advance fee tied to a job/loan/investment/prize, still does.
+- **Forex:** mentioning forex is not promoting it. Forex-reserves
+  news and RBI warnings naming Quotex/OctaFX score 0; trade/deposit/
+  earn promotion still scores. Missing-disclosure points now only
+  apply to promotional investment content, not news or maturity
+  credits.
+- **Annuity:** a regulated annuity/pension/life-insurance plan
+  describing contractual guaranteed income (LIC Jeevan Shanti) is
+  not an assured-returns scam; monthly/double/huge-rate wrappers
+  still are.
+- **Weak-signal cap:** urgency + referral + missing disclosure are
+  warning modifiers. In non-financial context (flight sale, gym)
+  they do not count at all, and without a hard signal they cannot
+  lift a genuine bank refer-and-earn or sale message out of Low
+  Risk (capped at 15).
+- A 17-message probe (12 genuine hard negatives, 5 scams) went from
+  9 genuine messages at Moderate Risk to 11 Low / 1 Moderate
+  (unregistered broker research, an intended warning), with all
+  5 scam scores unchanged.
+- **Gemini prompt precision:** the verify prompt now carries explicit
+  false-alarm rules (genuine alerts, FD/annuity, sales urgency,
+  forex news, awareness quotes are Low unless the message itself
+  asks for OTP/payment/advance fee or links off-domain; 45+ needs
+  concrete fraud evidence), the extract prompt excludes awareness/
+  news/regulated-deposit claims, and AI legal violations are
+  suppressed when the AI score itself is Low Risk.
+- **Live Gemini verify-path test** (per-message, app-style prompt,
+  20 hard cases): 18 scored, 8 TP / 0 FP / 10 TN / 0 FN — 100%
+  precision and recall on scored cases. Two calls did not score:
+  one truncated JSON reply and one HTTP 429 quota error from the
+  `gemini-flash-lite-latest` helper model, so live Gemini testing
+  stopped for the hour rather than retrying into the quota.
+  Cumulative overnight Gemini requests: 26 of the 350 cap.

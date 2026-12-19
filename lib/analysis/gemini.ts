@@ -107,7 +107,8 @@ export async function extractClaimsWithAI(text: string): Promise<Claims> {
     'Extract only explicit financial claims from the submitted text. Return valid JSON with exactly: ' +
     'contentType (string), entities (string[]), products (string[]), platforms (string[]), ' +
     'investmentClaims (string[]), promisedReturns (string[]), recommendations (string[]), registrationNumbers (string[]). ' +
-    'If absent use empty arrays. Keep exact wording.';
+    'If absent use empty arrays. Keep exact wording. ' +
+    'Do not extract claims from awareness/warning text that quotes a scam, from news reporting, or from regulated FD/PPF/annuity/pension interest described at ordinary annual rates.';
 
   const contents = [
     {
@@ -164,6 +165,12 @@ ${JSON.stringify(claims, null, 2)}
 
 OFFICIAL KNOWLEDGE BASE CONTEXT:
 ${kbContext}
+
+PRECISION RULES (false alarms on genuine messages are the worst error):
+- Genuine bank/government alerts, FD/PPF/annuity/pension interest at ordinary annual rates, mutual-fund SIP text with market-risk disclosure, payment-app feature wording ("send money to any UPI ID"), ordinary sales/flight offers with urgency or referral codes, forex/reserves news, and RBI/SEBI awareness warnings that quote a scam are Low Risk (0-19) unless the message itself asks for OTP/PIN/CVV, payment to a personal channel, an advance fee, or links to a non-official domain.
+- Score 45+ only with concrete fraud evidence in the submitted content itself: guaranteed/high returns, personal-UPI/advance-fee collection, unregistered trading calls, unauthorised forex/binary promotion, impersonation with a mismatched link, or a dangerous action (share OTP, approve collect request, install APK, screen-share).
+- Urgency, referral codes, or a missing disclaimer alone never justify 45+.
+- Do not invent legal violations for Low Risk content; return an empty legalViolations array then.
 
 Assess compliance and output JSON adhering strictly to:
 {
@@ -223,7 +230,14 @@ Assess compliance and output JSON adhering strictly to:
         summary: parsed.summary || baseline.score.summary,
         breakdown: Array.isArray(parsed.breakdown) && parsed.breakdown.length > 0 ? parsed.breakdown : baseline.score.breakdown,
       },
-      legalViolations: Array.isArray(parsed.legalViolations) && parsed.legalViolations.length > 0 ? parsed.legalViolations : baseline.legalViolations,
+      // A Low Risk verdict must not carry hallucinated legal
+      // violations: suppress AI violations below Moderate, and never
+      // fall back to baseline violations the AI score contradicts.
+      legalViolations: riskScore < 20
+        ? []
+        : Array.isArray(parsed.legalViolations) && parsed.legalViolations.length > 0
+          ? parsed.legalViolations
+          : baseline.legalViolations,
       knowledgeBaseCitations: Array.isArray(parsed.citations) && parsed.citations.length > 0 ? parsed.citations : baseline.knowledgeBaseCitations,
     };
   } catch (err) {

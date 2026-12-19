@@ -1,7 +1,7 @@
 import type { Claims, ReportScore, LegalViolation, KnowledgeBaseCitation } from '@/lib/schemas/report';
 import { queryKnowledgeBase, type KnowledgeBaseMatch } from '@/lib/knowledge-base';
 import { analyseClaimVsProof } from '@/lib/analysis/claim-proof';
-import { hasAwarenessFraming, isRegulatedDepositContext, stripAwarenessExamples } from '@/lib/analysis/context';
+import { hasAwarenessFraming, isRegulatedAnnuityContext, isRegulatedDepositContext, stripAwarenessExamples } from '@/lib/analysis/context';
 
 export function calculateScoreAndViolations(
   text: string,
@@ -47,7 +47,8 @@ export function calculateScoreAndViolations(
   const hasGuaranteed =
     (/\b(?:double|triple)\s+(?:your\s+)?money\b/i.test(textLower) || suspiciousPromisedReturn ||
       (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(textLower) &&
-        !isRegulatedDepositContext(awarenessCleaned)));
+        !isRegulatedDepositContext(awarenessCleaned) &&
+        !isRegulatedAnnuityContext(awarenessCleaned)));
 
   if (hasGuaranteed) {
     totalRisk += 35;
@@ -84,8 +85,14 @@ export function calculateScoreAndViolations(
   }
 
   // 2. Personal UPI / Unregulated Payment Channels Check
-  const hasPersonalPayment = /\b(?:send|pay|transfer)\b.{0,65}(?:personal\s+(?:account|upi)|my\s+upi|upi\s*id|gpay|phonepe)/i.test(textLower) ||
-    /(?:joining fee|admin fee|send money to)/i.test(textLower);
+  // Precision: "send money to your family / any UPI ID" is a genuine
+  // payment-app feature, and a gym's joining/admin fee is a price list.
+  // The scam shape is money to a *specific person's* channel, or an
+  // advance fee tied to a job / loan / investment / prize promise.
+  const hasPersonalPayment =
+    /\b(?:send|pay|transfer)\b[^.!?]{0,65}\b(?:personal\s+(?:account|upi)|my\s+(?:upi|account|number)|this\s+(?:upi|account|number)|upi\s*id\s*(?:below|:)|\d{10}@(?:paytm|ybl|okhdfcbank|okaxis|oksbi|upi))\b/i.test(textLower) ||
+    /\b(?:joining|admin|processing|registration|advance)\s+fee\b[^.!?]{0,80}\b(?:job|work from home|earn|loan|investment|trading|prize|account opening|release)\b/i.test(textLower) ||
+    /\b(?:job|work from home|earn|loan|investment|trading|prize)\b[^.!?]{0,80}\b(?:joining|admin|processing|registration|advance)\s+fee\b/i.test(textLower);
 
   if (hasPersonalPayment) {
     totalRisk += 25;
@@ -157,7 +164,18 @@ export function calculateScoreAndViolations(
   }
 
   // 4. Forex / Binary Option / Illegal Trading Platforms Check
-  const hasForex = /\b(?:forex|binary options?|currency trading|fx broker|octafx|olymptrade|quotex|binomo)\b/i.test(textLower);
+  // Precision: mentioning forex is not promoting it. News ("forex
+  // reserves rose") and warnings ("RBI caution: binary options on
+  // Quotex is illegal, avoid") must not score; promotion framing
+  // (trade/deposit/earn/join/strategy/platform pitch) must.
+  const forexMention = /\b(?:forex|binary options?|currency trading|fx broker|octafx|olymptrade|quotex|binomo)\b/i.test(textLower);
+  const forexWarningOrNews =
+    /\b(?:reserves?|caution|warn(?:s|ing|ed)?|illegal|unauthori[sz]ed|avoid|alert list|not authori[sz]ed|prohibited|banned)\b/i.test(textLower) &&
+    !/\b(?:deposit|join now|sign ?up|earn|double|guaranteed|my code|referral)\b/i.test(textLower);
+  const forexPromotion =
+    /\b(?:trade|trading|deposit|earn|profit|strategy|broker|platform|join|sign ?up|invest|signals?)\b[^.!?]{0,60}\b(?:forex|binary|quotex|octafx|olymptrade|binomo)\b/i.test(textLower) ||
+    /\b(?:forex|binary options?|quotex|octafx|olymptrade|binomo)\b[^.!?]{0,60}\b(?:trade|trading|deposit|earn|profit|strategy|join|sign ?up|invest|signals?|returns?)\b/i.test(textLower);
+  const hasForex = forexMention && forexPromotion && !forexWarningOrNews;
   if (hasForex) {
     totalRisk += 30;
     breakdown.push({
@@ -178,7 +196,14 @@ export function calculateScoreAndViolations(
   }
 
   // 5. Artificial Urgency / FOMO / Dark Patterns Check
-  const hasUrgency = /\b(?:last chance|only today|limited slots?|act now|hurry|don.t miss out|join before midnight|closing soon)\b/i.test(textLower);
+  // Urgency/referral are weak modifiers, not fraud evidence on their
+  // own: a flight sale or gym batch saying "hurry, limited slots" is
+  // not a financial scam. They only count in financial context, and
+  // below they cannot lift a message with no hard signal out of Low.
+  const financialContext =
+    /\b(?:invest\w*|returns?|profit|earn\w*|trading|stocks?|shares?|loans?|scheme|deposits?|funds?|crypto|forex|income|prize|money|bank|account|upi|payments?|cashback|interest)\b/i.test(textLower);
+  const hasUrgency = financialContext &&
+    /\b(?:last chance|only today|limited slots?|act now|hurry|don.t miss out|join before midnight|closing soon)\b/i.test(textLower);
   if (hasUrgency) {
     totalRisk += 15;
     breakdown.push({
@@ -206,7 +231,8 @@ export function calculateScoreAndViolations(
   }
 
   // 6. Referral Incentives & Pyramid Networks
-  const hasReferral = /\b(?:affiliate|referral|use my code|promo code|invite friends|refer and earn)\b/i.test(textLower);
+  const hasReferral = financialContext &&
+    /\b(?:affiliate|referral|use my code|promo code|invite friends|refer and earn)\b/i.test(textLower);
   if (hasReferral) {
     totalRisk += 15;
     breakdown.push({
@@ -227,7 +253,11 @@ export function calculateScoreAndViolations(
 
   // 7. Missing Risk Disclosures
   const hasRiskWord = /\b(?:risk|loss|can lose|market risk|may fall|disclosure|disclaimer)\b/i.test(textLower);
-  if (effectiveClaims.investmentClaims.length > 0 && !hasRiskWord) {
+  // A missing-disclosure warning only makes sense on promotional
+  // investment content, not on news or a maturity credit that merely
+  // mentions returns/trading.
+  const promotionalInvestment = hasGuaranteed || hasForex || (hasInvestmentAdvice && !hasRegistration);
+  if (promotionalInvestment && effectiveClaims.investmentClaims.length > 0 && !hasRiskWord) {
     totalRisk += 10;
     breakdown.push({
       category: 'Statutory Risk Disclosures',
@@ -271,6 +301,14 @@ export function calculateScoreAndViolations(
       url: top.doc.officialUrl,
     });
   }
+
+  // Weak-signal cap (precision): urgency + referral + missing
+  // disclosure are warning modifiers. Without a hard signal
+  // (guaranteed returns, personal payment, unregistered advice, or
+  // forex promotion) they stay Low Risk — a genuine bank refer-and-earn
+  // or sale message must never reach Moderate/High on modifiers alone.
+  const hasHardSignal = hasGuaranteed || hasPersonalPayment || hasForex || (hasInvestmentAdvice && !hasRegistration);
+  if (!hasHardSignal) totalRisk = Math.min(totalRisk, 15);
 
   const riskScore = Math.min(100, Math.max(0, totalRisk));
   const credibilityScore = Math.max(0, 100 - riskScore);
