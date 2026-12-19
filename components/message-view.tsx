@@ -18,7 +18,17 @@ type Note = {
 
 type Segment = { text: string; notes: Note[]; key: number };
 
-const SERIOUS_PATTERNS = new Set(['Guaranteed returns', 'Risk-free language', 'Personal payment request', 'Unusually high return claim']);
+const SERIOUS_PATTERNS = new Set([
+  'Guaranteed returns',
+  'Risk-free language',
+  'Personal payment request',
+  'Unusually high return claim',
+  'Claim-vs-proof mismatch',
+  'Share OTP / PIN / CVV',
+  'Approve a UPI collect / payment request',
+  'Install an APK / app from a link',
+  'Screen-share / remote access',
+]);
 
 /* Which wording pattern a legal violation most plausibly belongs to, when its quote is not literally in the text. */
 const lawToPattern: [string, RegExp][] = [
@@ -197,7 +207,9 @@ export function MessageView({ report, onOpenAnalysis }: { report: Report; onOpen
               <Flag size={15} aria-hidden="true" />
               {flagged.length > 0
                 ? <span>{flagged.length} {flagged.length === 1 ? 'phrase raises' : 'phrases raise'} concern. Hover or tap a highlight to see why.</span>
-                : <span>No wording patterns flagged. That does not verify the claims.</span>}
+                : report.claimProof && report.claimProof.verdict !== 'No red flag found'
+                  ? <span>Claim-vs-proof check: {report.claimProof.verdict}. Open full analysis to see why.</span>
+                  : <span>No wording patterns flagged. That does not verify the claims.</span>}
             </footer>
           </article>
 
