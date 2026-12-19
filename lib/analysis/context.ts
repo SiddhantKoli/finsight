@@ -71,3 +71,15 @@ const absurdReturnPattern =
 export function isRegulatedDepositContext(text: string): boolean {
   return depositContextPattern.test(text) && !absurdReturnPattern.test(text);
 }
+
+const annuityContextPattern =
+  /\b(?:annuity|pension plan|life insurance|lic\b|jeevan|immediate annuity|deferred annuity|guaranteed income plan)\b/i;
+
+/**
+ * A regulated annuity / pension / life-insurance plan describing its
+ * contractual guaranteed income is not a guaranteed-returns scam.
+ * Monthly/double/huge-rate promises inside that wrapper still are.
+ */
+export function isRegulatedAnnuityContext(text: string): boolean {
+  return annuityContextPattern.test(text) && !absurdReturnPattern.test(text);
+}

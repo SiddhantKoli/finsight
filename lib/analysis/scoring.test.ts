@@ -127,4 +127,15 @@ describe('scoring false positives', () => {
       expect(result.score.riskScore).toBeGreaterThanOrEqual(45);
     }
   });
+
+  it('does not flag a regulated annuity describing guaranteed income', () => {
+    const result = scoreOf('LIC Jeevan Shanti annuity plan gives guaranteed income for life after a single premium. Pension starts immediately.');
+    expect(result.score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('pass');
+    expect(result.score.riskScore).toBeLessThan(20);
+  });
+
+  it('still flags guaranteed-income schemes and annuity wrappers with absurd returns', () => {
+    expect(scoreOf('Guaranteed income scheme: invest Rs 10,000, get guaranteed returns monthly. Send money to this UPI ID.').score.riskScore).toBeGreaterThanOrEqual(45);
+    expect(scoreOf('Our pension plan gives guaranteed 30% monthly income, double your money in a year.').score.breakdown.find((b) => b.category === 'Assured Returns Prohibition')?.status).toBe('fail');
+  });
 });

@@ -1,7 +1,7 @@
 import type { Claims, ReportScore, LegalViolation, KnowledgeBaseCitation } from '@/lib/schemas/report';
 import { queryKnowledgeBase, type KnowledgeBaseMatch } from '@/lib/knowledge-base';
 import { analyseClaimVsProof } from '@/lib/analysis/claim-proof';
-import { hasAwarenessFraming, isRegulatedDepositContext, stripAwarenessExamples } from '@/lib/analysis/context';
+import { hasAwarenessFraming, isRegulatedAnnuityContext, isRegulatedDepositContext, stripAwarenessExamples } from '@/lib/analysis/context';
 
 export function calculateScoreAndViolations(
   text: string,
@@ -47,7 +47,8 @@ export function calculateScoreAndViolations(
   const hasGuaranteed =
     (/\b(?:double|triple)\s+(?:your\s+)?money\b/i.test(textLower) || suspiciousPromisedReturn ||
       (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(textLower) &&
-        !isRegulatedDepositContext(awarenessCleaned)));
+        !isRegulatedDepositContext(awarenessCleaned) &&
+        !isRegulatedAnnuityContext(awarenessCleaned)));
 
   if (hasGuaranteed) {
     totalRisk += 35;
