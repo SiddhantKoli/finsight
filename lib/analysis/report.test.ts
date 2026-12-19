@@ -39,3 +39,20 @@ describe('claim-vs-proof drives the headline score', () => {
     expect(claimProofRiskFloor(analyseClaimVsProof('Team lunch moved to 1 pm tomorrow.'))).toBe(0);
   });
 });
+
+describe('photo headline is never fully credible', () => {
+  it('caps credibility and floors risk for a matched screenshot brand', () => {
+    const report = assembleReport('HDFCBANK: statement ready at https://hdfcbank.com/statements', { inputMode: 'image' });
+    expect(report.claimProof?.verdict).toBe('No red flag found');
+    expect(report.score.riskScore).toBeGreaterThanOrEqual(25);
+    expect(report.score.credibilityScore).toBeLessThanOrEqual(75);
+    expect(report.score.summary).not.toMatch(/low risk/i);
+    expect(report.assessment).toBe('Unable to verify important claims');
+  });
+
+  it('a decoy official link plus a fake link still scores as mismatch', () => {
+    const report = assembleReport('SBI: info at https://sbi.co.in and verify at https://sbi-verify.xyz, share your OTP', {});
+    expect(report.score.riskScore).toBeGreaterThanOrEqual(90);
+    expect(report.claimProof?.nonOfficialDomains).toEqual(['sbi-verify.xyz']);
+  });
+});

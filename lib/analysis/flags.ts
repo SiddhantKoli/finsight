@@ -1,4 +1,6 @@
 import type { Statement } from '@/lib/schemas/report';
+import { analyseClaimVsProof } from './claim-proof';
+import { hasAwarenessFraming, isRegulatedDepositContext, stripAwarenessExamples } from './context';
 export type Indicator = { title: string; why: Statement; excerpt: string | null };
 
 const rules: { title: string; pattern: RegExp; why: string }[] = [
@@ -10,15 +12,23 @@ const rules: { title: string; pattern: RegExp; why: string }[] = [
   { title: 'Referral incentive', pattern: /\b(?:affiliate|referral|use my code|promo code)\b/i, why: 'A referral incentive may affect how the post presents the product. Check what the promoter receives and whether it is disclosed.' },
 ];
 
-export function detectFlags(text: string): Indicator[] {
+export function detectFlags(originalText: string): Indicator[] {
+  // Awareness messages quoting a scam are flagged on what they ask, not
+  // on the quoted example — unless the link itself mismatches.
+  const text =
+    hasAwarenessFraming(originalText) && analyseClaimVsProof(originalText).mismatchedBrands.length === 0
+      ? stripAwarenessExamples(originalText)
+      : originalText;
+  const depositContext = isRegulatedDepositContext(text);
   const result: Indicator[] = rules.flatMap((rule) => {
+    if (rule.title === 'Guaranteed returns' && depositContext) return [];
     const match = text.match(rule.pattern);
     return match ? [{ title: rule.title, why: { text: rule.why, label: 'Analysis' as const }, excerpt: match[0] }] : [];
   });
   if (/(?:invest|returns?|profit|stock|crypto|trade)/i.test(text) && !/\b(?:risk|loss|can lose|may fall|disclosure)\b/i.test(text)) {
     result.push({ title: 'No risk disclosure in submitted text', why: { text: 'The text provided does not explain how money could be lost. The full post may contain information that was not submitted.', label: 'Analysis' }, excerpt: null });
   }
-  if (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)/i.test(text) && !/\b(?:audited|source|evidence|report|filing)\b/i.test(text)) {
+  if (!depositContext && /(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)/i.test(text) && !/\b(?:audited|source|evidence|report|filing)\b/i.test(text)) {
     result.push({ title: 'Supporting evidence not provided', why: { text: 'The submitted text does not include a checkable source for the return promise. A link or document elsewhere in the full post may add context.', label: 'Analysis' }, excerpt: null });
   }
   return result;

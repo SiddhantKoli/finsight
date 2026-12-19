@@ -1,5 +1,7 @@
 import type { Claims, ReportScore, LegalViolation, KnowledgeBaseCitation } from '@/lib/schemas/report';
 import { queryKnowledgeBase, type KnowledgeBaseMatch } from '@/lib/knowledge-base';
+import { analyseClaimVsProof } from '@/lib/analysis/claim-proof';
+import { hasAwarenessFraming, isRegulatedDepositContext, stripAwarenessExamples } from '@/lib/analysis/context';
 
 export function calculateScoreAndViolations(
   text: string,
@@ -11,17 +13,41 @@ export function calculateScoreAndViolations(
   knowledgeBaseCitations: KnowledgeBaseCitation[];
 } {
   const matches = kbMatches ?? queryKnowledgeBase(text, claims);
-  const textLower = text.toLowerCase();
+  // An awareness message quoting a scam (with a matched official link, or
+  // at least no mismatch) is scored on what it asks the reader to do, not
+  // on the example it warns about. A fake link cancels that courtesy.
+  const claimProof = analyseClaimVsProof(text);
+  const awarenessCleaned =
+    hasAwarenessFraming(text) && claimProof.mismatchedBrands.length === 0
+      ? stripAwarenessExamples(text)
+      : text;
+  const textLower = awarenessCleaned.toLowerCase();
+  const inCleaned = (value: string) =>
+    awarenessCleaned === text || textLower.includes(value.toLowerCase().slice(0, 40));
+  const effectiveClaims = {
+    ...claims,
+    promisedReturns: claims.promisedReturns.filter(inCleaned),
+    recommendations: claims.recommendations.filter(inCleaned),
+    investmentClaims: claims.investmentClaims.filter(inCleaned),
+  };
   const breakdown: ReportScore['breakdown'] = [];
   const legalViolations: LegalViolation[] = [];
   const citations: KnowledgeBaseCitation[] = [];
 
   let totalRisk = 0;
 
-  // 1. Guaranteed / Assured Returns Check
-  const hasGuaranteed = /(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(textLower) ||
-    claims.promisedReturns.length > 0 ||
-    /\b(?:double|triple)\s+(?:your\s+)?money\b/i.test(textLower);
+  // 1. Guaranteed / Assured Returns Check. A regulated deposit (FD/PPF)
+  // describing its fixed interest is not this pattern, and a modest
+  // annual rate in promisedReturns is not a scam promise on its own.
+  const suspiciousPromisedReturn = effectiveClaims.promisedReturns.some((value) => {
+    if (/\b(?:monthly|weekly|daily|per month|per week|per day)\b/i.test(value)) return true;
+    const rate = value.match(/(\d+(?:\.\d+)?)%/);
+    return rate ? Number(rate[1]) >= 20 : true;
+  });
+  const hasGuaranteed =
+    (/\b(?:double|triple)\s+(?:your\s+)?money\b/i.test(textLower) || suspiciousPromisedReturn ||
+      (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(textLower) &&
+        !isRegulatedDepositContext(awarenessCleaned)));
 
   if (hasGuaranteed) {
     totalRisk += 35;
@@ -37,7 +63,7 @@ export function calculateScoreAndViolations(
       regulation: 'Banning of Unregulated Deposit Schemes Act, 2019 (BUDS Act) - Section 3',
       severity: 'critical',
       summary: 'Promising guaranteed returns or operating unregulated deposit-taking schemes is a cognizable criminal offense under the BUDS Act 2019.',
-      referenceQuote: claims.promisedReturns[0] ?? 'Guaranteed returns claim',
+      referenceQuote: effectiveClaims.promisedReturns[0] ?? 'Guaranteed returns claim',
       officialActUrl: 'https://sachet.rbi.org.in/',
     });
     legalViolations.push({
@@ -88,8 +114,12 @@ export function calculateScoreAndViolations(
   }
 
   // 3. Investment Advice & Unregistered Finfluencer Check
-  const hasInvestmentAdvice = claims.recommendations.length > 0 ||
-    /\b(?:buy|sell|target|call|stock tip|bank nifty|options? strategy|multibagger)\b/i.test(textLower);
+  // Bare "call" (call us, call 1930, missed call) and bare buy/sell are
+  // not investment advice; a trading call / stock tip / target is.
+  const hasInvestmentAdvice = effectiveClaims.recommendations.length > 0 ||
+    /\b(?:stock tip|trading call|buy call|sell call|bank nifty|options? strategy|multibagger|target price)\b/i.test(textLower) ||
+    /\b(?:buy|sell)\b[^.!?]{0,40}\b(?:stock|shares?|nifty|sensex|options?|scrip)\b/i.test(textLower) ||
+    /\btarget\s*(?:price\s*)?[:\-]?\s*(?:rs\.?|₹)?\s*\d/i.test(textLower);
   const hasRegistration = claims.registrationNumbers.length > 0;
 
   if (hasInvestmentAdvice && !hasRegistration) {
@@ -106,7 +136,7 @@ export function calculateScoreAndViolations(
       regulation: 'SEBI Master Circular on Unregistered Finfluencers (Aug 2024)',
       severity: 'high',
       summary: 'Unregistered entities providing securities tips or return claims on social media violate SEBI regulations.',
-      referenceQuote: claims.recommendations[0] ?? 'Trading advice without SEBI license',
+      referenceQuote: effectiveClaims.recommendations[0] ?? 'Trading advice without SEBI license',
       officialActUrl: 'https://www.sebi.gov.in/legal/circulars/aug-2024/measures-to-address-the-risks-associated-with-unregistered-entities-and-finfluencers_86047.html',
     });
   } else if (hasRegistration) {
@@ -197,7 +227,7 @@ export function calculateScoreAndViolations(
 
   // 7. Missing Risk Disclosures
   const hasRiskWord = /\b(?:risk|loss|can lose|market risk|may fall|disclosure|disclaimer)\b/i.test(textLower);
-  if (claims.investmentClaims.length > 0 && !hasRiskWord) {
+  if (effectiveClaims.investmentClaims.length > 0 && !hasRiskWord) {
     totalRisk += 10;
     breakdown.push({
       category: 'Statutory Risk Disclosures',

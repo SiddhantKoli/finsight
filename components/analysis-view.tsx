@@ -125,15 +125,36 @@ export function AnalysisView({ report }: { report: Report }) {
                         )}</li>
                     ))}</ul>
                   ) : <p>No known bank, government or company name was claimed.</p>}
+                  {(report.claimProof.mentionedBrands?.length ?? 0) > 0 && (
+                    <p>Also mentioned, not treated as the sender: {report.claimProof.mentionedBrands?.join(', ')}.</p>
+                  )}
                 </div>
                 <div className="claim-proof-card">
-                  <p className="claim-proof-label">Proof card — where the link really goes</p>
+                  <p className="claim-proof-label">Proof card — where the links really go</p>
                   <ul>
-                    <li><strong>{report.claimProof.finalDomain ?? report.claimProof.submittedDomains[0] ?? 'No link found'}</strong>
-                      <span>{report.claimProof.finalDomainChecked ? 'Final domain after redirects' : report.claimProof.submittedDomains.length ? 'Link domain in the message (redirects not followed)' : 'Nothing to check'}</span></li>
+                    {((report.claimProof.proofDomains?.length ? report.claimProof.proofDomains : report.claimProof.submittedDomains).length > 0
+                      ? (report.claimProof.proofDomains?.length ? report.claimProof.proofDomains : report.claimProof.submittedDomains)
+                      : [null]
+                    ).map((domain) => (
+                      <li
+                        key={domain ?? 'none'}
+                        className={domain && report.claimProof?.nonOfficialDomains?.includes(domain) ? 'claim-proof-mismatch' : undefined}
+                      >
+                        <strong>{domain ?? 'No link found'}</strong>
+                        <span>
+                          {!domain
+                            ? 'Nothing to check'
+                            : report.claimProof?.nonOfficialDomains?.includes(domain)
+                              ? `Not the official domain of ${report.claimProof.mismatchedBrands.join(', ')}`
+                              : report.claimProof?.finalDomainChecked
+                                ? 'Final domain after redirects'
+                                : 'Link domain in the message (redirects not followed)'}
+                        </span>
+                      </li>
+                    ))}
                     {report.claimProof.redirectDomains.length > 1 && <li><span>Redirect path: {report.claimProof.redirectDomains.join(' → ')}</span></li>}
                     {report.claimProof.mismatchedBrands.length > 0 && <li className="claim-proof-mismatch">Mismatch: not the official domain of {report.claimProof.mismatchedBrands.join(', ')}.</li>}
-                    {report.claimProof.matchedBrands.length > 0 && <li>Domain matches {report.claimProof.matchedBrands.join(', ')} in our registry.</li>}
+                    {report.claimProof.matchedBrands.length > 0 && <li className="claim-proof-matched">Domain matches {report.claimProof.matchedBrands.join(', ')} in our registry.</li>}
                   </ul>
                 </div>
               </div>
