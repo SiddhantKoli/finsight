@@ -141,7 +141,7 @@ export function AnalysisView({ report }: { report: Report }) {
               <p className="claim-proof-explanation">{report.claimProof.explanation}</p>
             </div>
           )}
-          <p className="analysis-caution">The risk score flags wording; it does not verify a person or a promised return.</p>
+          <p className="analysis-caution">The risk score includes wording and claim-vs-proof evidence; it does not verify a person or a promised return.</p>
 
           <div className="analysis-subhead">
             <h3>What added to the score</h3>
