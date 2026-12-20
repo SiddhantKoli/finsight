@@ -434,3 +434,103 @@ fixed:
   precision and recall. Cumulative overnight Gemini requests:
   **29 of the 350 cap**. Same caveats as before: synthetic,
   author-written, batched classification.
+
+## Frozen holdout evaluation (20 December 2026, ~07:44 IST)
+
+The overnight loop tuned rules against author-written probes and the
+external sets above, so its internal 100% precision is overfitted and
+must not be quoted as field performance. To get an honest number, the
+rules were frozen at commit `f829d86` and evaluated **once** on three
+external files that had never been downloaded or used for tuning.
+Exact-message overlap with the previously used sets (Kavach
+`test_real`, Ushaar `real_test`, Ushaar `indic_external`) was checked
+by hash before scoring: **0 overlapping messages** in any holdout file.
+No rule, registry or prompt change was made after seeing these
+results; this section is documentation only.
+
+Holdout files (same CC BY 4.0 sources as above; not committed):
+
+- **Ushaar `challenge_v2.jsonl`** — hard synthetic set (polite scams,
+  alarming-but-genuine alerts, short links) in English, Hindi,
+  Hinglish, Tamil and Tanglish. 227 rows; the 32 rows the dataset
+  itself marks `needs_review` were excluded before scoring, leaving
+  **195 scored (102 scam / 93 safe)**.
+- **Kavach `synthetic_test.jsonl`** — synthetic Indian code-mixed
+  messages. 250 rows; 40 spam and 20 suspicious excluded from binary
+  scoring, leaving **190 scored (110 scam / 80 safe)**.
+- **Kavach `val_real.jsonl`** — held-out real SMS. 400 rows; 50 spam
+  excluded, leaving **350 scored (200 scam / 150 safe)**. Same
+  upstream corpus and masked-link limits as `test_real`.
+
+### Results (frozen rules, first and only run)
+
+Ushaar `challenge_v2` holdout (195 scored; majority baseline 52.3%):
+
+| Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| message-only | 36 | 6 | 87 | 66 | 63.1% | 85.7% | 35.3% | 50.0% |
+| link-only | 16 | 8 | 85 | 86 | 51.8% | 66.7% | 15.7% | 25.4% |
+| claim-vs-proof | 50 | 14 | 79 | 52 | 66.2% | 78.1% | 49.0% | 60.2% |
+| full-local | 50 | 14 | 79 | 52 | 66.2% | 78.1% | 49.0% | 60.2% |
+
+Kavach `synthetic_test` holdout (190 scored; majority baseline 57.9%):
+
+| Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| message-only | 14 | 2 | 78 | 96 | 48.4% | 87.5% | 12.7% | 22.2% |
+| link-only | 19 | 0 | 80 | 91 | 52.1% | 100.0% | 17.3% | 29.5% |
+| claim-vs-proof | 32 | 2 | 78 | 78 | 57.9% | 94.1% | 29.1% | 44.4% |
+| full-local | 33 | 2 | 78 | 77 | 58.4% | 94.3% | 30.0% | 45.5% |
+
+Kavach `val_real` holdout (350 scored; majority baseline 57.1%):
+
+| Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| message-only | 2 | 0 | 150 | 198 | 43.4% | 100.0% | 1.0% | 2.0% |
+| link-only | 2 | 1 | 149 | 198 | 43.1% | 66.7% | 1.0% | 2.0% |
+| claim-vs-proof | 4 | 1 | 149 | 196 | 43.7% | 80.0% | 2.0% | 3.9% |
+| full-local | 4 | 1 | 149 | 196 | 43.7% | 80.0% | 2.0% | 3.9% |
+
+Pooled across the three unlike sets (735 scored, for scale only):
+claim-vs-proof TP 86 / FP 17 / TN 306 / FN 326 — **83.5% precision,
+20.9% recall, 53.3% accuracy**, false-positive rate 17/323 safe
+messages (5.3%). The internal set's 100% precision / 95.8% recall
+does not transfer.
+
+### Gemini on the same holdout
+
+Gemini Flash-Lite (`gemini-flash-lite-latest`), batched 20 messages
+per request with a plain scam/safe verdict prompt (not the app's
+extract+verify path), scored the 195 `challenge_v2` holdout messages
+in 10 live requests: **TP 102 / FP 15 / TN 78 / FN 0 — 92.3%
+accuracy, 87.2% precision, 100% recall**. It caught every scam but
+false-alarmed 15 of 93 genuine messages (16.1%), mostly genuine
+alerts carrying generic shortener links and a few genuine bank
+debit/credit alerts. Cumulative Gemini use: **39 of the 350-request
+overnight cap** (29 before this evaluation, 10 for it).
+
+### What this actually shows
+
+- **Precision is good, not perfect.** On unseen Indian-style data
+  claim-vs-proof precision is 78–94%, not 100%. The largest false-
+  alarm class on `challenge_v2` (14 FP) is genuine brand messages
+  linking through generic shorteners (`bit.ly`, `tinyurl.com`,
+  `shorturl.at`, `is.gd`, `rb.gy`): the proof domain cannot be
+  verified without following the redirect, and the frozen rules
+  treat an unverifiable domain as a mismatch. That is a deliberate
+  safety trade-off, but it is a real false-alarm cost and is
+  reported, not tuned away on this data.
+- **Recall is the weak side everywhere.** 49.0% on the hard Indian
+  set, 29.1% on synthetic code-mixed, 2.0% on real SMS where links
+  are masked (82 of 196 missed scams had masked links) and brands
+  sit outside the registry.
+- **Gemini carries recall, claim-vs-proof carries the floor.**
+  Gemini alone reached 100% recall at 87.2% precision on the hard
+  set; the deterministic layer reached 49.0% recall at 78.1%
+  precision. Neither is a standalone detector at paper-grade
+  precision yet.
+- **Honest paper numbers are these holdout numbers**, with the
+  internal set labelled as author-written sanity checks and the
+  earlier external runs labelled as tuning-contaminated. Any future
+  rule change needs a fresh holdout; reusing these three files for
+  tuning would contaminate them too.
