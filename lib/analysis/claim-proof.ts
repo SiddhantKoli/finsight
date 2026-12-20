@@ -14,7 +14,12 @@ export interface OfficialBrand {
  * SBI Life / HDFC Life / Kotak Securities style messages are not flagged
  * as mismatches (verified against the brands' own published sites,
  * Dec 2026: sbilife.co.in, hdfclife.com, kotaksecurities.com,
- * iciciprulife.com, paytmbank.com, wa.me for WhatsApp).
+ * iciciprulife.com, paytmbank.com, wa.me for WhatsApp). Official
+ * shortlinks (rzp.io for Razorpay payment links, amzn.to for Amazon,
+ * fkrt.it for Flipkart) and mutual-fund / general-insurance sub-brand
+ * domains (sbimf.com, hdfcfund.com, hdfcergo.com, icicipruamc.com,
+ * icicilombard.com, kotakmf.com) are listed for the same reason:
+ * genuine SIP/statement/payment-link messages link there.
  */
 export const officialRegistry: OfficialBrand[] = [
   // onlinesbi.com is SBI's legacy net-banking domain, still seen in older
@@ -22,11 +27,11 @@ export const officialRegistry: OfficialBrand[] = [
   // Indian banks migrated to the RBI-mandated .bank.in namespace
   // (deadline 31 Oct 2025); both legacy and .bank.in domains are listed
   // so genuine new-domain alerts are not flagged as mismatches.
-  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'sbi.bank.in', 'onlinesbi.sbi', 'onlinesbi.com', 'sbicard.com', 'sbilife.co.in'] },
-  { name: 'HDFC Bank', aliases: ['HDFC Securities', 'HDFC Life', 'HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfc.bank.in', 'hdfcsec.com', 'hdfclife.com'] },
-  { name: 'ICICI Bank', aliases: ['ICICI Prudential Life', 'ICICI Prudential', 'ICICI Pru Life', 'ICICI Life', 'ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icici.bank.in', 'icicidirect.com', 'iciciprulife.com', 'icicilife.com'] },
+  { name: 'State Bank of India (SBI)', aliases: ['SBI Life', 'SBI Card', 'SBI', 'State Bank of India', 'State Bank'], domains: ['sbi.co.in', 'sbi.bank.in', 'onlinesbi.sbi', 'onlinesbi.com', 'sbicard.com', 'sbilife.co.in', 'sbimf.com'] },
+  { name: 'HDFC Bank', aliases: ['HDFC Securities', 'HDFC Life', 'HDFC Ergo', 'HDFC Mutual Fund', 'HDFC Bank', 'HDFC'], domains: ['hdfcbank.com', 'hdfc.bank.in', 'hdfcsec.com', 'hdfclife.com', 'hdfcfund.com', 'hdfcergo.com'] },
+  { name: 'ICICI Bank', aliases: ['ICICI Prudential Life', 'ICICI Prudential Mutual Fund', 'ICICI Prudential', 'ICICI Pru Life', 'ICICI Lombard', 'ICICI Life', 'ICICI Bank', 'ICICI'], domains: ['icicibank.com', 'icici.bank.in', 'icicidirect.com', 'iciciprulife.com', 'icicilife.com', 'icicipruamc.com', 'icicilombard.com'] },
   { name: 'Axis Bank', aliases: ['Axis Bank', 'Axis'], domains: ['axisbank.com', 'axis.bank.in'] },
-  { name: 'Kotak Mahindra Bank', aliases: ['Kotak Securities', 'Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com', 'kotak.bank.in', 'kotaksecurities.com'] },
+  { name: 'Kotak Mahindra Bank', aliases: ['Kotak Securities', 'Kotak Mutual Fund', 'Kotak Mahindra', 'Kotak Bank', 'Kotak'], domains: ['kotak.com', 'kotak.bank.in', 'kotaksecurities.com', 'kotakmf.com'] },
   { name: 'Punjab National Bank (PNB)', aliases: ['PNB', 'Punjab National Bank'], domains: ['pnbindia.in', 'pnb.bank.in'] },
   { name: 'Bank of Baroda', aliases: ['Bank of Baroda', 'BOB'], domains: ['bankofbaroda.in', 'bankofbaroda.bank.in'] },
   { name: 'Canara Bank', aliases: ['Canara Bank', 'Canara'], domains: ['canarabank.com', 'canarabank.bank.in'] },
@@ -57,7 +62,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'Upstox', aliases: ['Upstox'], domains: ['upstox.com'] },
   { name: 'Angel One', aliases: ['Angel One', 'Angel Broking'], domains: ['angelone.in'] },
   { name: 'BHIM UPI', aliases: ['BHIM UPI', 'BHIM'], domains: ['bhimupi.org.in'] },
-  { name: 'Razorpay', aliases: ['Razorpay'], domains: ['razorpay.com'] },
+  { name: 'Razorpay', aliases: ['Razorpay'], domains: ['razorpay.com', 'rzp.io'] },
   { name: 'CRED', aliases: ['CRED'], domains: ['cred.club'] },
   { name: 'Reserve Bank of India (RBI)', aliases: ['RBI', 'Reserve Bank of India'], domains: ['rbi.org.in'] },
   { name: 'SEBI', aliases: ['SEBI'], domains: ['sebi.gov.in'] },
@@ -69,8 +74,8 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'IRCTC', aliases: ['IRCTC'], domains: ['irctc.co.in'] },
   { name: 'India Post', aliases: ['India Post'], domains: ['indiapost.gov.in'] },
   { name: 'LIC', aliases: ['LIC', 'Life Insurance Corporation'], domains: ['licindia.in'] },
-  { name: 'Amazon India', aliases: ['Amazon'], domains: ['amazon.in', 'amazon.com', 'amazon.jobs'] },
-  { name: 'Flipkart', aliases: ['Flipkart'], domains: ['flipkart.com'] },
+  { name: 'Amazon India', aliases: ['Amazon'], domains: ['amazon.in', 'amazon.com', 'amazon.jobs', 'amzn.to', 'amzn.in'] },
+  { name: 'Flipkart', aliases: ['Flipkart'], domains: ['flipkart.com', 'fkrt.it'] },
   { name: 'Paytm', aliases: ['Paytm Payments Bank', 'Paytm Bank', 'Paytm'], domains: ['paytm.com', 'paytmbank.com'] },
   { name: 'PhonePe', aliases: ['PhonePe'], domains: ['phonepe.com'] },
   { name: 'WhatsApp', aliases: ['WhatsApp'], domains: ['whatsapp.com', 'wa.me'] },
@@ -153,6 +158,7 @@ const bareTlds = [
   'cc', 'biz', 'us', 'uk', 'au', 'sg', 'ae', 'store', 'shop', 'vip', 'pro',
   'fun', 'icu', 'buzz', 'work', 'today', 'world', 'digital', 'finance',
   'bank', 'insurance', 'money', 'example', 'sbi', 'gov', 'edu', 'int', 'club',
+  'to', 'it',
 ];
 const hostLabel = String.raw`[a-z0-9](?:[a-z0-9-]*[a-z0-9])?`;
 const bareHost = String.raw`(?:${hostLabel}\.)+(?:${bareTlds.join('|')})`;

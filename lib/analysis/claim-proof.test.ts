@@ -618,3 +618,33 @@ describe('ride and home-service start codes (overnight loop hour 5)', () => {
     expect(analyseClaimVsProof(text).dangerActions.map((d) => d.action)).toContain('Share OTP / PIN / CVV');
   });
 });
+
+describe('official shortlinks and sub-brand domains (overnight loop hour 6)', () => {
+  it.each([
+    'Razorpay payment link for your course fee: https://rzp.io/l/coursefee',
+    'Razorpay: pay invoice 42 at rzp.io/l/abc123',
+    'Amazon: track your order https://amzn.to/3abcXYZ',
+    'Amazon: track your order at amzn.to/3abcXYZ',
+    'Flipkart order shipped. Track https://fkrt.it/abc123',
+    'SBI Mutual Fund: SIP debited https://sbimf.com',
+    'HDFC Mutual Fund: statement ready https://hdfcfund.com',
+    'HDFC Ergo: claim approved https://hdfcergo.com',
+    'ICICI Prudential Mutual Fund: folio update https://icicipruamc.com',
+    'ICICI Lombard: policy issued https://icicilombard.com',
+    'Kotak Mutual Fund: statement https://kotakmf.com',
+  ])('does not flag a genuine shortlink/sub-brand link: %s', (text) => {
+    const result = analyseClaimVsProof(text);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    // Lookalike shortlinks / sub-brand domains still mismatch.
+    'Razorpay: refund pending, approve at https://rzp-pay.xyz/refund',
+    'Amazon: account locked, verify at https://amzn-verify.xyz and share OTP',
+    'SBI Mutual Fund: guaranteed returns, verify at https://sbimf-verify.xyz',
+    'HDFC Ergo: claim approved, share OTP at https://hdfcergo-claim.xyz',
+  ])('lookalike domains still mismatch: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
