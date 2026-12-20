@@ -534,3 +534,89 @@ overnight cap** (29 before this evaluation, 10 for it).
   earlier external runs labelled as tuning-contaminated. Any future
   rule change needs a fresh holdout; reusing these three files for
   tuning would contaminate them too.
+
+## CFET: contradiction-floored evidence triangulation
+
+The method FIN-SIGHT claims in the paper is **Contradiction-Floored
+Evidence Triangulation (CFET)**: a formal contradiction model for
+Indian financial scams. It does not ask only "does this message look
+like a scam?"; it checks whether the message contradicts itself in
+three ways, and a hard contradiction sets a minimum risk score that
+probabilistic AI scoring cannot undercut.
+
+For a message `x`:
+
+- `I(x) = 1` — **identity contradiction**: the message claims a brand
+  (SBI, HDFC, IRCTC, SEBI, …) but a link's final domain is not that
+  organisation's official domain. The payee form of the same
+  contradiction — claiming to collect investment money while the
+  payee UPI handle is not a SEBI validated `@valid` handle
+  (`abc.brk@validhdfc`, `xyz.mf@validicici`) — is implemented as a
+  danger action, so it enters the floor through `D(x)`.
+- `A(x) = 1` — **action-direction contradiction**: the message says
+  money will be received/refunded/released but asks for a
+  payment-authorising action (share OTP/PIN/CVV, approve UPI collect,
+  scan QR to "receive", install APK, screen-share, pay a fee first).
+- `R(x) = 1` — **regulatory impossibility**: the message promises what
+  regulated finance cannot promise (guaranteed market returns,
+  "SEBI-approved returns").
+
+Link proof is three-state, which is what protects precision:
+
+- **MATCH** — final domain is official for the claimed brand.
+- **MISMATCH** — final domain is known and unofficial. Only this
+  state triggers the hard identity floor.
+- **UNVERIFIABLE** — a generic shortener (`bit.ly`, `tinyurl.com`,
+  `shorturl.at`, `is.gd`, `rb.gy`, …) whose redirect was not
+  resolved. The destination is unknown, not known-fake, so the
+  verdict is Suspicious / cannot verify with a floor of 45 — never
+  High risk, and it does not combine with a danger action into the
+  mismatch floor. This was the largest false-alarm class on the
+  frozen holdout above (genuine brand alerts linking through generic
+  shorteners); a brand's own official shortlink (`amzn.to`, `rzp.io`)
+  still MATCHes, and a shortener resolved to a fake final domain
+  still MISMATCHes.
+
+With `S_AI(x)` the Gemini/wording score, `D(x)` the number of danger
+actions, and `F(x)` the contradiction floor:
+
+```
+F(x) = 90  if I(x)=1 and D(x)>=1
+       85  if D(x)>=2
+       65  if D(x)=1
+       60  if I(x)=1
+       45  if proof is UNVERIFIABLE (suspicious evidence only)
+       0   otherwise
+S(x) = max(S_AI(x), F(x))
+```
+
+The defensible property is **monotonicity**: adding a verified hard
+contradiction can never reduce the final risk score, and no model
+output can undercut the contradiction floor. Precision matters more
+than accuracy here because the floor is meant to fire only on
+evidence strong enough to override the AI.
+
+### What is claimed, and what is not
+
+Claimed: a formal contradiction model for Indian financial scams —
+identity-domain and `@valid`-payee verification, action-direction
+analysis, and regulatory-impossibility checks under a monotonic risk
+floor — evaluated for precision on unseen data (holdout numbers
+above).
+
+Not claimed: first WhatsApp scam checker, first Hinglish detector,
+first message+link+screenshot system, first risk floor, first
+evidence triangulation, first brand-domain check, 100% precision, or
+best overall accuracy. Prior work already covers those pieces
+separately; the combination and the three-state proof handling are
+the contribution.
+
+### Status of the UNVERIFIABLE and @valid additions
+
+Both were added **after** the frozen holdout, motivated by its
+false-alarm analysis, and were **not** tuned on that data — the
+three holdout files are spent and were not re-scored. They are
+covered by internal unit tests only (285 tests passing at the time
+of writing; the internal 144-message set is unchanged). No new
+precision number is claimed for them: that needs a **fresh holdout**
+the rules have never seen, scored once with the rules frozen.
