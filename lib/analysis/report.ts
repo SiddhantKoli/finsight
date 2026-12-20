@@ -204,7 +204,12 @@ export function assembleReport(
     evidence: {
       supported: [],
       unverified: claims.investmentClaims.map((claim) => unverified(claim)).slice(0, 8),
-      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.nonOfficialDomains.join(', ') || claimProof.finalDomain || claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+      inconsistent: [
+        ...claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.nonOfficialDomains.join(', ') || claimProof.finalDomain || claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+        ...(claimProof.payeeCheck.state === 'NON_VALIDATED'
+          ? [interpretation(`Message asks for investment money to ${claimProof.payeeCheck.nonValidatedUpiIds.join(', ')}, not a SEBI validated @valid UPI handle.`)]
+          : []),
+      ],
     },
     checklist,
     claimProof,

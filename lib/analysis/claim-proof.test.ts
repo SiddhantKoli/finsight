@@ -754,3 +754,52 @@ describe('UNVERIFIABLE proof state (CFET three-state proof)', () => {
     expect(analyseClaimVsProof('Team lunch moved to 1 pm tomorrow.').proofState).toBe('NONE');
   });
 });
+
+describe('SEBI @valid UPI payee check', () => {
+  it('flags investment collection to a personal UPI handle', () => {
+    const result = analyseClaimVsProof('Join our SEBI-registered trading group. Pay Rs 10,000 to invest in stocks, send to profits.king@okaxis');
+    expect(result.payeeCheck.state).toBe('NON_VALIDATED');
+    expect(result.payeeCheck.nonValidatedUpiIds).toContain('profits.king@okaxis');
+    expect(result.dangerActions.some((d) => d.action.includes('non-@valid'))).toBe(true);
+    expect(result.verdict).not.toBe('No red flag found');
+  });
+
+  it('flags a broker claim collecting to a non-@valid handle', () => {
+    const result = analyseClaimVsProof('Zerodha: add funds to your demat account, pay to zerodha.funds@okhdfcbank');
+    expect(result.payeeCheck.state).toBe('NON_VALIDATED');
+  });
+
+  it('accepts validated broker and mutual-fund handles', () => {
+    const broker = analyseClaimVsProof('Zerodha: add funds to your demat account, pay to zerodha.brk@validhdfc');
+    expect(broker.payeeCheck.state).toBe('VALIDATED');
+    expect(broker.dangerActions.some((d) => d.action.includes('@valid'))).toBe(false);
+    const mf = analyseClaimVsProof('Your mutual fund SIP is due. Pay to hdfcmf.mf@validicici');
+    expect(mf.payeeCheck.state).toBe('VALIDATED');
+    expect(mf.verdict).toBe('No red flag found');
+  });
+
+  it('a validated decoy does not cancel a personal payee', () => {
+    const result = analyseClaimVsProof('Invest with our SEBI-registered firm. Pay to firm.brk@validhdfc or faster to agent.personal@paytm');
+    expect(result.payeeCheck.state).toBe('NON_VALIDATED');
+    expect(result.payeeCheck.validatedUpiIds).toContain('firm.brk@validhdfc');
+  });
+
+  it('personal payments without investment context are not applicable', () => {
+    const rent = analyseClaimVsProof('Pay this month rent Rs 15,000 to landlord@okhdfcbank please');
+    expect(rent.payeeCheck.state).toBe('NOT_APPLICABLE');
+    expect(rent.verdict).toBe('No red flag found');
+    const credit = analyseClaimVsProof('PhonePe: Rs 500 received from rahul@okaxis via UPI. No action needed.');
+    expect(credit.payeeCheck.state).toBe('NOT_APPLICABLE');
+  });
+
+  it('emails are not UPI IDs', () => {
+    const result = analyseClaimVsProof('Zerodha support: write to support@zerodha.com about your demat account, do not pay anyone.');
+    expect(result.payeeCheck.upiIds).toEqual([]);
+    expect(result.payeeCheck.state).toBe('NOT_APPLICABLE');
+  });
+
+  it('awareness warning quoting a scammer payee is not flagged', () => {
+    const result = analyseClaimVsProof("Awareness: fraudsters say 'pay to invest, send money to profits@okaxis'. Never pay to a personal UPI ID. Registered brokers use @valid handles.");
+    expect(result.dangerActions.some((d) => d.action.includes('non-@valid'))).toBe(false);
+  });
+});

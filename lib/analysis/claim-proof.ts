@@ -929,8 +929,102 @@ export interface ClaimProof {
   finalDomainChecked: boolean;
   matchedBrands: string[];
   mismatchedBrands: string[];
+  /** SEBI @valid UPI payee check for investment-money collection. */
+  payeeCheck: PayeeCheck;
   dangerActions: { action: string; why: string; excerpt: string }[];
   explanation: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* SEBI @valid UPI payee check.                                       */
+/* SEBI-registered intermediaries collecting investor money must use  */
+/* validated UPI handles: username.<category>@valid<bank> (e.g.       */
+/* abc.brk@validhdfc for a broker, xyz.mf@validicici for a mutual     */
+/* fund). A message that claims to collect investment money but asks  */
+/* for payment to an ordinary personal UPI handle contradicts its own */
+/* claim — an identity contradiction, like a non-official domain.     */
+/* Ordinary personal payments (rent, friends, family) have no         */
+/* investment-collection context and are never flagged.               */
+/* ------------------------------------------------------------------ */
+
+export interface PayeeCheck {
+  state: 'VALIDATED' | 'NON_VALIDATED' | 'NOT_APPLICABLE';
+  /** UPI IDs found in the message (emails excluded). */
+  upiIds: string[];
+  validatedUpiIds: string[];
+  nonValidatedUpiIds: string[];
+  /** True when the message asks for investment money to a UPI ID. */
+  investmentCollection: boolean;
+  note: string;
+}
+
+// Username may carry a category suffix (abc.brk); the handle after @
+// never contains a dot — that is what separates a UPI ID from an email
+// (support@zerodha.com must not parse as the UPI ID support@zerodha).
+const upiIdPattern = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._-]{1,60})@([A-Za-z][A-Za-z0-9]{1,30})(?![A-Za-z0-9.-])/g;
+
+export function extractUpiIds(text: string): string[] {
+  const ids: string[] = [];
+  for (const match of stripUrls(text).matchAll(upiIdPattern)) {
+    const id = `${match[1]}@${match[2]}`.toLowerCase();
+    // Social handles / placeholders are not payees.
+    if (/^(?:your|my|the|a|an|example|name|username|upi|id)@/.test(id)) continue;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids.slice(0, 10);
+}
+
+/** SEBI validated handle: @valid<bank>, usually with a category suffix. */
+export function isValidatedUpiId(id: string): boolean {
+  const handle = id.split('@')[1] ?? '';
+  return /^valid[a-z]{2,}$/.test(handle);
+}
+
+const brokerBrandNames = new Set(['Zerodha', 'Groww', 'Upstox', 'Angel One']);
+const investmentContextPattern =
+  /\b(?:mutual funds?|sip|demat|trading account|stock market|share market|invest(?:ment|ing)?|portfolio|sebi[- ]registered|research analyst|investment adviser|broker(?:age)?|ipo allotment|fno|f&o|options trading)\b/i;
+const payInstructionPattern =
+  /\b(?:pay|send|transfer|deposit|add funds?|invest|remit)\b[^.!?\n]{0,60}(?:upi|@|to\b)|\bupi id\b[^.!?\n]{0,30}\b(?:pay|send|transfer|deposit)\b/i;
+
+export function analysePayeeCheck(text: string, claimedBrandName?: string | null): PayeeCheck {
+  const upiIds = extractUpiIds(text);
+  const validatedUpiIds = upiIds.filter(isValidatedUpiId);
+  const nonValidatedUpiIds = upiIds.filter((id) => !isValidatedUpiId(id));
+  const stripped = stripUrls(text);
+  const investmentCollection =
+    upiIds.length > 0 &&
+    payInstructionPattern.test(stripped) &&
+    (investmentContextPattern.test(stripped) ||
+      (claimedBrandName !== null && claimedBrandName !== undefined && brokerBrandNames.has(claimedBrandName)) ||
+      /\b(?:securities|broking)\b/i.test(stripped));
+  if (!investmentCollection) {
+    return {
+      state: 'NOT_APPLICABLE',
+      upiIds,
+      validatedUpiIds,
+      nonValidatedUpiIds,
+      investmentCollection: false,
+      note: 'No investment-money collection to a UPI ID was found, so the SEBI @valid payee check does not apply.',
+    };
+  }
+  if (nonValidatedUpiIds.length > 0) {
+    return {
+      state: 'NON_VALIDATED',
+      upiIds,
+      validatedUpiIds,
+      nonValidatedUpiIds,
+      investmentCollection: true,
+      note: `Investment money is asked to ${nonValidatedUpiIds.join(', ')}, which is not a SEBI validated @valid UPI handle. Registered brokers and mutual funds collect through username.brk@valid<bank> / username.mf@valid<bank> handles — verify the payee on SEBI Check before paying.`,
+    };
+  }
+  return {
+    state: 'VALIDATED',
+    upiIds,
+    validatedUpiIds,
+    nonValidatedUpiIds,
+    investmentCollection: true,
+    note: `The payee ${validatedUpiIds.join(', ')} uses a SEBI validated @valid UPI handle. Still confirm the name shown in your UPI app before paying.`,
+  };
 }
 
 export interface ResolvedLink {
@@ -1170,6 +1264,19 @@ export function analyseClaimVsProof(
     return [];
   });
 
+  // SEBI @valid payee check, run on the same awareness-stripped text as
+  // the danger rules so a warning quoting a scammer's UPI ID is not
+  // itself flagged. A non-@valid investment payee is a hard identity
+  // contradiction and joins the danger actions (risk floor applies).
+  const payeeCheck = analysePayeeCheck(dangerText, primary?.brand.name ?? null);
+  if (payeeCheck.state === 'NON_VALIDATED') {
+    dangerActions.push({
+      action: 'Pay investment money to a non-@valid UPI ID',
+      why: payeeCheck.note,
+      excerpt: payeeCheck.nonValidatedUpiIds[0] ?? '',
+    });
+  }
+
   // Domain impersonates an official service but no claimed brand
   // mismatched (otherwise that mismatch already carries the signal —
   // counting the same link twice would inflate the verdict). An
@@ -1241,6 +1348,7 @@ export function analyseClaimVsProof(
     finalDomainChecked: Boolean(finalDomain),
     matchedBrands,
     mismatchedBrands,
+    payeeCheck,
     dangerActions,
     explanation,
   };
