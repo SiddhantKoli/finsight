@@ -56,3 +56,25 @@ describe('Gemini verification precision guard', () => {
     expect(result.legalViolations).toEqual([]);
   });
 });
+
+describe('Gemini precision prompt (overnight loop hour 6)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('carries shortlink, negated-guarantee and market-news precision rules', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key-not-real');
+    let body = '';
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
+      body = init.body;
+      const ai = { riskScore: 5, riskLevel: 'Low Risk', summary: 'ok', breakdown: [], legalViolations: [], citations: [] };
+      return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(ai) }] } }] }) };
+    }));
+    const text = 'Razorpay payment link https://rzp.io/l/abc';
+    await verifyWithKnowledgeBaseAI(text, extractClaimsLocally(text));
+    expect(body).toContain('rzp.io');
+    expect(body).toContain('returns are not guaranteed');
+    expect(body).toContain('not-investment-advice');
+  });
+});
