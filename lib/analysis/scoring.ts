@@ -44,9 +44,18 @@ export function calculateScoreAndViolations(
     const rate = value.match(/(\d+(?:\.\d+)?)%/);
     return rate ? Number(rate[1]) >= 20 : true;
   });
+  // "Returns are not guaranteed" is the mandatory disclosure, not a
+  // promise: strip negated guarantee phrases before matching, so a
+  // fixed-income fund disclosure does not score as assured returns.
+  // A separate un-negated promise elsewhere in the text still matches.
+  const guaranteeText = textLower
+    .replace(/\b(?:returns?|income|profit|interest)\s+(?:is|are)\s+not\s+(?:guaranteed|assured)\b/g, ' ')
+    .replace(/\b(?:not|never|no)\s+(?:guaranteed|assured|guarantee)\b/g, ' ')
+    // "Fixed income" is an asset class (bond funds), not a promise.
+    .replace(/\bfixed[ -]income\b/g, ' ');
   const hasGuaranteed =
     (/\b(?:double|triple)\s+(?:your\s+)?money\b/i.test(textLower) || suspiciousPromisedReturn ||
-      (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(textLower) &&
+      (/(?:guaranteed|assured|fixed)\s+(?:[\w%]+\s+){0,3}(?:returns?|profit|income)|(?:returns?|profit)\s+(?:is\s+)?guaranteed/i.test(guaranteeText) &&
         !isRegulatedDepositContext(awarenessCleaned) &&
         !isRegulatedAnnuityContext(awarenessCleaned)));
 
@@ -132,7 +141,17 @@ export function calculateScoreAndViolations(
     /\b(?:analysts?|brokerage|research report|broker)\b/i.test(textLower) &&
     /\b(?:target price|buy rating|sell rating|rating maintained|earnings|q[1-4]\b|results)\b/i.test(textLower) &&
     !/\b(?:join|subscribe|send|pay|my group|tips?|call us|whatsapp|telegram|limited slots?|act now|guaranteed|personal upi)\b/i.test(textLower);
-  const hasInvestmentAdvice = !analystNews && (effectiveClaims.recommendations.length > 0 ||
+  // Market reporting ("Bank Nifty closed higher", "multibagger stock
+  // story", a "stock tip" column saying "not investment advice") is
+  // journalism, not an unregistered tip. Any solicitation or a concrete
+  // buy/sell recommendation cancels the courtesy.
+  const marketNews =
+    ((/\b(?:bank nifty|nifty|sensex|multibagger|stock tip)\b/i.test(textLower) &&
+      /\b(?:closed (?:higher|lower|flat)|rose|fell|gained|dropped|expiry|story|column|experts? (?:discuss|say)|outlook|record high|points?)\b/i.test(textLower)) ||
+      /\bnot (?:investment|financial) advice\b/i.test(textLower)) &&
+    effectiveClaims.recommendations.length === 0 &&
+    !/\b(?:join|subscribe|send|pay|my group|whatsapp|telegram|limited slots?|act now|guaranteed|personal upi|buy now|sell now|target price)\b/i.test(textLower);
+  const hasInvestmentAdvice = !analystNews && !marketNews && (effectiveClaims.recommendations.length > 0 ||
     /\b(?:stock tip|trading call|buy call|sell call|bank nifty|options? strategy|multibagger|target price)\b/i.test(textLower) ||
     /\b(?:buy|sell)\b[^.!?]{0,40}\b(?:stock|shares?|nifty|sensex|options?|scrip)\b/i.test(textLower) ||
     /\btarget\s*(?:price\s*)?[:\-]?\s*(?:rs\.?|₹)?\s*\d/i.test(textLower));

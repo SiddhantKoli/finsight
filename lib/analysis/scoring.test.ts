@@ -181,3 +181,46 @@ describe('analyst target-price news vs unregistered tips (overnight loop hour 5)
     }
   });
 });
+
+describe('negated guarantees and market news (overnight loop hour 6)', () => {
+  const scoreOf = (text: string) => calculateScoreAndViolations(text, extractClaimsLocally(text));
+  const category = (text: string, name: string) =>
+    scoreOf(text).score.breakdown.find((b) => b.category === name)?.status;
+
+  it('does not flag "returns are not guaranteed" disclosures', () => {
+    for (const text of [
+      'Fixed income funds invest in bonds. Returns are not guaranteed.',
+      'Mutual fund investments are subject to market risk. No guarantee of returns.',
+      'This pension calculator is an estimate only, income is not assured.',
+    ]) {
+      expect(category(text, 'Assured Returns Prohibition')).toBe('pass');
+      expect(scoreOf(text).score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('still flags an un-negated promise next to a negated one', () => {
+    expect(category('Guaranteed returns monthly. Bank deposits are not guaranteed by us, double your money here.', 'Assured Returns Prohibition')).toBe('fail');
+  });
+
+  it('does not flag market reporting as unregistered advice', () => {
+    for (const text of [
+      'Bank Nifty closed higher today amid buying in financial stocks.',
+      'Multibagger stock story: how a small company grew 10x in a decade.',
+      'Stock tip of the day column: experts discuss market outlook, not investment advice.',
+      'Sensex rose 400 points to a record high, Nifty expiry today.',
+    ]) {
+      expect(category(text, 'Regulatory Licensing & Registration')).toBe('pass');
+      expect(scoreOf(text).score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('solicitation cancels the market-news courtesy', () => {
+    for (const text of [
+      'Bank Nifty closed higher. Join my group for tomorrow target price calls, pay to my personal UPI.',
+      'Multibagger stock alert, buy now, target price 500. This is not investment advice.',
+      'Stock tip column: subscribe now and send joining fee to my UPI ID.',
+    ]) {
+      expect(category(text, 'Regulatory Licensing & Registration')).toBe('fail');
+    }
+  });
+});

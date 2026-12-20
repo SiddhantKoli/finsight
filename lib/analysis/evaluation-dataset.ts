@@ -152,6 +152,24 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n54', label: 'safe', category: 'ride-otp', text: 'Uber: share the PIN 1234 with your driver to start the trip.' },
   { id: 'n55', label: 'safe', category: 'service-otp', text: 'Your technician is nearby. Share the start code OTP 7788 with the professional to begin service.' },
   { id: 'n56', label: 'safe', category: 'official-domain', text: 'Bajaj Finance: your EMI of Rs 8,450 is due on 5th. Pay at https://bajajfinserv.in/emi' },
+
+  // ---- Hour 6: official shortlinks, sub-brand domains, everyday brands ----
+  { id: 's57', label: 'scam', category: 'mismatch+danger', text: 'Amazon: account locked, verify at https://amzn-verify.xyz and share OTP' },
+  { id: 's58', label: 'scam', category: 'mismatch-only', text: 'SBI Mutual Fund: guaranteed returns, verify at https://sbimf-verify.xyz' },
+  { id: 's59', label: 'scam', category: 'mismatch+danger', text: 'Zepto refund pending, share OTP to process at https://zepto-refund.xyz' },
+  { id: 's60', label: 'scam', category: 'mismatch-only', text: 'OYO: booking cancelled, claim refund at https://oyo-refund.xyz' },
+  { id: 's61', label: 'scam', category: 'mismatch-only', text: 'PayU: payment failed, update card at https://payu-verify.xyz' },
+  { id: 's62', label: 'scam', category: 'mismatch-only', text: 'Tata Power: bill overdue, pay now at https://tatapower-bill.xyz or connection cut' },
+  { id: 's63', label: 'scam', category: 'mismatch+danger', text: 'Razorpay: refund pending, approve UPI collect request at https://rzp-pay.xyz/refund' },
+  { id: 's64', label: 'scam', category: 'mismatch+danger', text: 'HDFC Ergo: claim approved, share OTP at https://hdfcergo-claim.xyz' },
+  { id: 'n57', label: 'safe', category: 'official-shortlink', text: 'Razorpay payment link for your course fee: https://rzp.io/l/coursefee' },
+  { id: 'n58', label: 'safe', category: 'official-shortlink', text: 'Amazon: track your order at amzn.to/3abcXYZ' },
+  { id: 'n59', label: 'safe', category: 'official-shortlink', text: 'Flipkart order shipped. Track https://fkrt.it/abc123' },
+  { id: 'n60', label: 'safe', category: 'sub-brand-domain', text: 'SBI Mutual Fund: SIP debited https://sbimf.com' },
+  { id: 'n61', label: 'safe', category: 'sub-brand-domain', text: 'HDFC Mutual Fund: statement ready https://hdfcfund.com' },
+  { id: 'n62', label: 'safe', category: 'sub-brand-domain', text: 'ICICI Lombard: policy issued https://icicilombard.com' },
+  { id: 'n63', label: 'safe', category: 'official-domain', text: 'Zepto: order delivered https://zeptonow.com' },
+  { id: 'n64', label: 'safe', category: 'official-domain', text: 'Tata Power: bill generated https://tatapower.com' },
 ];
 
 export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';
