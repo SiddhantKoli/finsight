@@ -170,6 +170,23 @@ export const evaluationCases: EvalCase[] = [
   { id: 'n62', label: 'safe', category: 'sub-brand-domain', text: 'ICICI Lombard: policy issued https://icicilombard.com' },
   { id: 'n63', label: 'safe', category: 'official-domain', text: 'Zepto: order delivered https://zeptonow.com' },
   { id: 'n64', label: 'safe', category: 'official-domain', text: 'Tata Power: bill generated https://tatapower.com' },
+  // ---- Hour 7: Hinglish/.bank.in/exam genuine, service impersonation ----
+  { id: 's65', label: 'scam', category: 'impersonation-domain', text: 'Passport office: application rejected, pay fine at https://passport-pay.xyz immediately' },
+  { id: 's66', label: 'scam', category: 'impersonation-domain', text: 'FASTag blocked, recharge now at https://fastag-recharge.xyz or pay double toll' },
+  { id: 's67', label: 'scam', category: 'impersonation-domain', text: 'Property tax overdue, pay now at https://mcgm-tax-pay.xyz to avoid arrest' },
+  { id: 's68', label: 'scam', category: 'mismatch-only', text: 'UPSC result fee pending, pay at https://upsc-result.xyz immediately' },
+  { id: 's69', label: 'scam', category: 'mismatch+danger', text: 'Aapka SBI account band ho jayega, OTP share karo https://sbi-verify.xyz' },
+  { id: 's70', label: 'scam', category: 'danger-only', text: 'SSC job confirmed, pay security deposit Rs 5,000 to my UPI ID to get appointment letter' },
+  { id: 's71', label: 'scam', category: 'impersonation-domain', text: 'Pay your passport fine immediately at https://passport-pay.com or application cancelled' },
+  { id: 's72', label: 'scam', category: 'danger-only', text: 'Internship confirmed, pay training fee Rs 2,999 to my UPI ID before joining' },
+  { id: 'n65', label: 'safe', category: 'hinglish-genuine', text: 'Aapke SBI account me Rs 5,000 credit hue hain. Balance check karein https://sbi.bank.in' },
+  { id: 'n66', label: 'safe', category: 'official-domain', text: 'Punjab National Bank: statement ready https://pnb.bank.in' },
+  { id: 'n67', label: 'safe', category: 'official-domain', text: 'SSC CGL result declared. Check scorecard at https://ssc.gov.in' },
+  { id: 'n68', label: 'safe', category: 'official-domain', text: 'MCGM property tax receipt generated. Download at https://mcgm.gov.in' },
+  { id: 'n69', label: 'safe', category: 'official-domain', text: 'FASTag recharge successful. Balance Rs 450. https://ihmcl.co.in' },
+  { id: 'n70', label: 'safe', category: 'everyday', text: 'We help with passport visa services. Book an appointment at https://passport-visa-services.com' },
+  { id: 'n71', label: 'safe', category: 'co-brand', text: 'Flipkart Axis Bank credit card: 5% cashback credited Rs 420. https://axis.bank.in' },
+  { id: 'n72', label: 'safe', category: 'warning', text: 'Aapka OTP 482910 hai. Kisi ke saath share na karein. SBI kabhi OTP nahi mangta.' },
 ];
 
 export type AblationMode = 'message-only' | 'link-only' | 'claim-vs-proof';
