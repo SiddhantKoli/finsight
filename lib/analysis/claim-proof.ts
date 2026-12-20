@@ -2,6 +2,35 @@ import { hasAwarenessFraming, stripAwarenessExamples } from './context';
 
 export type ClaimProofVerdict = 'High risk' | 'Suspicious' | 'No red flag found';
 
+/**
+ * Three-state proof handling (CFET): a claimed brand's link proof is
+ * MATCH (final domain is official), MISMATCH (final domain is known and
+ * unofficial — the only state that triggers the hard identity floor),
+ * or UNVERIFIABLE (a generic shortener whose redirect was not resolved,
+ * so the real destination is unknown). NONE means there was no claimed
+ * brand, no link, or a verified non-contradiction (merchant/news
+ * courtesy). Forcing UNVERIFIABLE into MISMATCH was the largest
+ * false-alarm class on the frozen holdout: genuine brand alerts often
+ * link through generic shorteners.
+ */
+export type ProofState = 'MATCH' | 'MISMATCH' | 'UNVERIFIABLE' | 'NONE';
+
+/**
+ * Generic link shorteners anyone can use. The shortener domain itself
+ * proves nothing about the sender; only the resolved final domain does.
+ * A brand's own official shortlink (amzn.to, rzp.io, fkrt.it, wa.me,
+ * g.co) is in the registry and matches normally — it is not generic.
+ */
+export const genericShortenerDomains = new Set([
+  'bit.ly', 'tinyurl.com', 'shorturl.at', 'is.gd', 'rb.gy', 't.co',
+  'goo.gl', 'ow.ly', 'cutt.ly', 'rebrand.ly', 'buff.ly', 'tiny.cc',
+  'v.gd', 's.id', 'short.io', 'bl.ink', 'dlvr.it', 'ift.tt', 'qr.ae',
+]);
+
+export function isGenericShortener(domain: string): boolean {
+  return genericShortenerDomains.has(domain);
+}
+
 export interface OfficialBrand {
   name: string;
   aliases: string[];
@@ -891,6 +920,10 @@ export interface ClaimProof {
   proofDomains: string[];
   /** Proof domains that are not official for the claimed brand. */
   nonOfficialDomains: string[];
+  /** Three-state proof outcome: MATCH / MISMATCH / UNVERIFIABLE / NONE. */
+  proofState: ProofState;
+  /** Generic-shortener proof domains whose redirect was not resolved. */
+  unverifiableDomains: string[];
   finalDomain: string | null;
   redirectDomains: string[];
   finalDomainChecked: boolean;
@@ -996,9 +1029,17 @@ export function analyseClaimVsProof(
   const matchedBrands: string[] = [];
   const mismatchedBrands: string[] = [];
   let nonOfficialDomains: string[] = [];
+  let unverifiableDomains: string[] = [];
   if (primary && proofDomains.length > 0) {
     const official = primary.brand.domains.map(registrableDomain);
     nonOfficialDomains = proofDomains.filter((d) => !official.includes(d));
+    // UNVERIFIABLE, not MISMATCH: an unresolved generic shortener hides
+    // its destination, so it is absence of proof, not proof of a fake
+    // domain. Only a resolved final domain can mismatch. (A shortener
+    // that resolved to a fake domain already appears here as that fake
+    // final domain, not as the shortener, and still mismatches.)
+    unverifiableDomains = nonOfficialDomains.filter(isGenericShortener);
+    nonOfficialDomains = nonOfficialDomains.filter((d) => !isGenericShortener(d));
     // Merchant-domain courtesy (precision): a genuine bank debit alert
     // linking to the merchant ("SBI: Rs 1,499 debited towards Amazon
     // purchase. Order details amazon.in/orders"), or a casual brand
@@ -1084,8 +1125,16 @@ export function analyseClaimVsProof(
     // brand, so matchedBrands only fires when every proof domain really
     // is official for the primary brand.
     if (nonOfficialDomains.length > 0) mismatchedBrands.push(primary.brand.name);
-    else if (proofDomains.every((d) => official.includes(d))) matchedBrands.push(primary.brand.name);
+    else if (unverifiableDomains.length === 0 && proofDomains.every((d) => official.includes(d))) matchedBrands.push(primary.brand.name);
   }
+  const proofState: ProofState =
+    mismatchedBrands.length > 0
+      ? 'MISMATCH'
+      : unverifiableDomains.length > 0
+        ? 'UNVERIFIABLE'
+        : matchedBrands.length > 0
+          ? 'MATCH'
+          : 'NONE';
 
   // Danger phrases in a screenshot come through OCR too ("share 0TP").
   let dangerText = source === 'photo' ? normalizeOcrText(text) : text;
@@ -1145,10 +1194,13 @@ export function analyseClaimVsProof(
   }
 
   const hardDanger = dangerActions.length > 0;
+  // UNVERIFIABLE alone is Suspicious / cannot verify — never High risk,
+  // and it does not combine with a danger action into the mismatch
+  // floor, because the destination is unknown, not known-fake.
   const verdict: ClaimProofVerdict =
     (mismatchedBrands.length > 0 && hardDanger) || dangerActions.length >= 2
       ? 'High risk'
-      : mismatchedBrands.length > 0 || hardDanger
+      : mismatchedBrands.length > 0 || hardDanger || unverifiableDomains.length > 0
         ? 'Suspicious'
         : 'No red flag found';
 
@@ -1158,8 +1210,10 @@ export function analyseClaimVsProof(
   const explanation =
     mismatchedBrands.length > 0
       ? `${source === 'photo' ? 'The screenshot brand/logo text claims' : 'The message claims'} ${mismatchedBrands.join(', ')}, but ${nonOfficialDomains.length === 1 ? 'a link points' : 'links point'} to ${nonOfficialDomains.join(', ')} — not the official domain.${hasOfficialDecoy ? ' An official link is also present, but it does not cancel the non-official one.' : ''} Do not act on it until you verify through the official app or website you open yourself.`
-      : hardDanger
-        ? 'The message asks for a dangerous action. Stop and verify through the official app or a number you already trust.'
+      : unverifiableDomains.length > 0
+        ? `The message claims ${primary?.brand.name ?? 'a known brand'}, but its link uses a generic shortener (${unverifiableDomains.join(', ')}) whose real destination could not be verified. That is not proof the link is fake, and it is not proof it is genuine either — open the official app or website yourself instead of using this link.${hardDanger ? ' The message also asks for a dangerous action.' : ''}`
+        : hardDanger
+          ? 'The message asks for a dangerous action. Stop and verify through the official app or a number you already trust.'
         : claimed.length > 0 && matchedBrands.length > 0
           ? 'The claimed name and the link domain match our official registry. That is not a guarantee — still verify inside the official app.'
           : 'No claim-vs-proof mismatch or dangerous action was found. That does not prove the message is genuine.';
@@ -1180,6 +1234,8 @@ export function analyseClaimVsProof(
     submittedDomains,
     proofDomains,
     nonOfficialDomains,
+    proofState,
+    unverifiableDomains,
     finalDomain,
     redirectDomains,
     finalDomainChecked: Boolean(finalDomain),

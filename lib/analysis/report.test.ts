@@ -38,6 +38,15 @@ describe('claim-vs-proof drives the headline score', () => {
     expect(claimProofRiskFloor(analyseClaimVsProof('Please share the OTP with our officer today.'))).toBe(65);
     expect(claimProofRiskFloor(analyseClaimVsProof('Team lunch moved to 1 pm tomorrow.'))).toBe(0);
   });
+
+  it('UNVERIFIABLE proof floors at 45, below mismatch, and never combines into 90', () => {
+    expect(claimProofRiskFloor(analyseClaimVsProof('SBI: statement ready https://bit.ly/3xAbC'))).toBe(45);
+    expect(claimProofRiskFloor(analyseClaimVsProof('SBI alert: share the OTP with our officer, details https://bit.ly/abc123'))).toBe(65);
+    const report = assembleReport('SBI: Rs 5,000 credited to your account. View statement at https://bit.ly/3xAbC');
+    expect(report.claimProof?.proofState).toBe('UNVERIFIABLE');
+    expect(report.score.riskScore).toBe(45);
+    expect(report.indicators.some((i) => i.title === 'Link destination unverifiable')).toBe(true);
+  });
 });
 
 describe('photo headline is never fully credible', () => {

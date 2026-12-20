@@ -87,6 +87,9 @@ export const claimProofSchema = z.object({
   submittedDomains: z.array(z.string()),
   proofDomains: z.array(z.string()).optional(),
   nonOfficialDomains: z.array(z.string()).optional(),
+  // Optional so reports saved before three-state proof still parse.
+  proofState: z.enum(['MATCH', 'MISMATCH', 'UNVERIFIABLE', 'NONE']).optional(),
+  unverifiableDomains: z.array(z.string()).optional(),
   finalDomain: z.string().nullable(),
   redirectDomains: z.array(z.string()),
   finalDomainChecked: z.boolean(),

@@ -696,3 +696,61 @@ describe('official-service impersonation domains (overnight loop hour 7)', () =>
     expect(analyseClaimVsProof(text).verdict).toBe('No red flag found');
   });
 });
+
+describe('UNVERIFIABLE proof state (CFET three-state proof)', () => {
+  it('genuine-style brand alert through an unresolved generic shortener is UNVERIFIABLE, not a mismatch', () => {
+    const result = analyseClaimVsProof('SBI: Rs 5,000 credited to your account. View statement at https://bit.ly/3xAbC');
+    expect(result.proofState).toBe('UNVERIFIABLE');
+    expect(result.unverifiableDomains).toEqual(['bit.ly']);
+    expect(result.mismatchedBrands).toEqual([]);
+    expect(result.nonOfficialDomains).toEqual([]);
+    expect(result.verdict).toBe('Suspicious');
+    expect(result.explanation).toMatch(/could not be verified/);
+    expect(result.explanation).not.toMatch(/\bsafe\b/i);
+  });
+
+  it.each(['tinyurl.com', 'shorturl.at', 'is.gd', 'rb.gy'])(
+    'unresolved %s is unverifiable, not mismatched',
+    (domain) => {
+      const result = analyseClaimVsProof(`HDFC Bank: your statement is ready https://${domain}/abc123`);
+      expect(result.proofState).toBe('UNVERIFIABLE');
+      expect(result.mismatchedBrands).toEqual([]);
+    },
+  );
+
+  it('a shortener resolved to a fake final domain still mismatches', () => {
+    const result = analyseClaimVsProof('SBI alert: verify at https://bit.ly/sbi-verify', {
+      resolvedLinks: [{ submittedUrl: 'https://bit.ly/sbi-verify', finalUrl: 'https://sbi-verify.xyz/login', redirectChain: ['https://bit.ly/sbi-verify', 'https://sbi-verify.xyz/login'] }],
+    });
+    expect(result.proofState).toBe('MISMATCH');
+    expect(result.mismatchedBrands).toContain('State Bank of India (SBI)');
+    expect(result.unverifiableDomains).toEqual([]);
+  });
+
+  it('a shortener resolved to the official domain matches', () => {
+    const result = analyseClaimVsProof('SBI alert: details at https://bit.ly/sbi-alert', {
+      resolvedLinks: [{ submittedUrl: 'https://bit.ly/sbi-alert', finalUrl: 'https://sbi.co.in/alerts', redirectChain: ['https://bit.ly/sbi-alert', 'https://sbi.co.in/alerts'] }],
+    });
+    expect(result.proofState).toBe('MATCH');
+    expect(result.verdict).toBe('No red flag found');
+  });
+
+  it('official brand shortlinks are MATCH, not UNVERIFIABLE', () => {
+    const result = analyseClaimVsProof('Amazon: track your order at amzn.to/3abcXYZ');
+    expect(result.proofState).toBe('MATCH');
+    expect(result.unverifiableDomains).toEqual([]);
+  });
+
+  it('unverifiable + one danger action does not reach the mismatch+danger verdict', () => {
+    const result = analyseClaimVsProof('SBI alert: share the OTP with our officer, details https://bit.ly/abc123');
+    expect(result.proofState).toBe('UNVERIFIABLE');
+    expect(result.dangerActions.length).toBeGreaterThan(0);
+    expect(result.verdict).toBe('Suspicious');
+  });
+
+  it('known fake domain remains MISMATCH and official domain remains MATCH', () => {
+    expect(analyseClaimVsProof('SBI alert: verify at https://sbi-verify.xyz').proofState).toBe('MISMATCH');
+    expect(analyseClaimVsProof('SBI notice is on https://sbi.co.in').proofState).toBe('MATCH');
+    expect(analyseClaimVsProof('Team lunch moved to 1 pm tomorrow.').proofState).toBe('NONE');
+  });
+});
