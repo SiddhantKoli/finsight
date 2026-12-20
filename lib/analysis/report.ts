@@ -34,6 +34,9 @@ export function claimProofRiskFloor(claimProof: ClaimProof): number {
   if (dangers >= 2) return 85;
   if (dangers === 1) return 65;
   if (mismatch) return 60;
+  // UNVERIFIABLE proof (unresolved generic shortener) is suspicious
+  // evidence only: floor 45, never the mismatch floor.
+  if (claimProof.proofState === 'UNVERIFIABLE') return 45;
   return claimProof.verdict === 'Suspicious' ? 45 : 0;
 }
 
@@ -58,6 +61,9 @@ function applyClaimProofToScore(score: ReportScore, claimProof: ClaimProof): Rep
     ...(claimProof.mismatchedBrands.length
       ? [`claims ${claimProof.mismatchedBrands.join(', ')} but the link proof domain is not official`]
       : []),
+    ...(claimProof.proofState === 'UNVERIFIABLE'
+      ? [`uses a generic shortener link (${(claimProof.unverifiableDomains ?? []).join(', ')}) whose real destination could not be verified`]
+      : []),
     ...claimProof.dangerActions.map((d) => d.action.toLowerCase()),
   ];
   return {
@@ -71,7 +77,9 @@ function applyClaimProofToScore(score: ReportScore, claimProof: ClaimProof): Rep
       {
         category: photoUnverified
           ? 'Screenshot cannot be verified from brand text alone'
-          : 'Claim vs proof mismatch / dangerous action',
+          : claimProof.proofState === 'UNVERIFIABLE' && claimProof.mismatchedBrands.length === 0
+            ? 'Link destination unverifiable (generic shortener)'
+            : 'Claim vs proof mismatch / dangerous action',
         deduction: floor,
         status: floor >= 70 ? 'fail' : 'warning',
         reason: photoUnverified
@@ -95,6 +103,13 @@ function claimProofIndicators(text: string, claimProof: ClaimProof): Report['ind
       why: interpretation(claimProof.explanation),
       excerpt: proofDomain && text.toLowerCase().includes(proofDomain) ? proofDomain : null,
     });
+  } else if (claimProof.proofState === 'UNVERIFIABLE') {
+    const proofDomain = claimProof.unverifiableDomains?.[0];
+    indicators.unshift({
+      title: 'Link destination unverifiable',
+      why: interpretation(claimProof.explanation),
+      excerpt: proofDomain && text.toLowerCase().includes(proofDomain) ? proofDomain : null,
+    });
   }
   return indicators;
 }
@@ -113,7 +128,7 @@ export function assembleReport(
       legalViolations?: LegalViolation[];
       knowledgeBaseCitations?: KnowledgeBaseCitation[];
     };
-  }
+  } = {}
 ): Report {
   const claims = claimSchema.parse(options.claims ?? extractClaimsLocally(text));
   const claimProof = analyseClaimVsProof(text, { sourceUrl: options.sourceUrl, finalUrl: options.finalUrl, redirectChain: options.redirectChain, resolvedLinks: options.resolvedLinks, source: options.inputMode === 'image' ? 'photo' : options.inputMode });
@@ -189,7 +204,12 @@ export function assembleReport(
     evidence: {
       supported: [],
       unverified: claims.investmentClaims.map((claim) => unverified(claim)).slice(0, 8),
-      inconsistent: claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.nonOfficialDomains.join(', ') || claimProof.finalDomain || claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+      inconsistent: [
+        ...claimProof.mismatchedBrands.map((name) => interpretation(`${claimProof.source === 'photo' ? 'Screenshot brand/logo text claims' : 'Message claims'} ${name}, but link proof domain (${claimProof.nonOfficialDomains.join(', ') || claimProof.finalDomain || claimProof.submittedDomains.join(', ')}) is not its official domain.`)),
+        ...(claimProof.payeeCheck.state === 'NON_VALIDATED'
+          ? [interpretation(`Message asks for investment money to ${claimProof.payeeCheck.nonValidatedUpiIds.join(', ')}, not a SEBI validated @valid UPI handle.`)]
+          : []),
+      ],
     },
     checklist,
     claimProof,

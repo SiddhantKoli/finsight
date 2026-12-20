@@ -76,5 +76,7 @@ describe('Gemini precision prompt (overnight loop hour 6)', () => {
     expect(body).toContain('rzp.io');
     expect(body).toContain('returns are not guaranteed');
     expect(body).toContain('not-investment-advice');
+    expect(body).toContain('UNVERIFIABLE');
+    expect(body).toContain('@validhdfc');
   });
 });

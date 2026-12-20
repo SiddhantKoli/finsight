@@ -146,15 +146,25 @@ export function AnalysisView({ report }: { report: Report }) {
                             ? 'Nothing to check'
                             : report.claimProof?.nonOfficialDomains?.includes(domain)
                               ? `Not the official domain of ${report.claimProof.mismatchedBrands.join(', ')}`
-                              : report.claimProof?.finalDomainChecked
-                                ? 'Final domain after redirects'
-                                : 'Link domain in the message (redirects not followed)'}
+                              : report.claimProof?.unverifiableDomains?.includes(domain)
+                                ? 'UNVERIFIABLE — generic shortener, real destination could not be checked'
+                                : report.claimProof?.finalDomainChecked
+                                  ? 'Final domain after redirects'
+                                  : 'Link domain in the message (redirects not followed)'}
                         </span>
                       </li>
                     ))}
                     {report.claimProof.redirectDomains.length > 1 && <li><span>Redirect path: {report.claimProof.redirectDomains.join(' → ')}</span></li>}
                     {report.claimProof.mismatchedBrands.length > 0 && <li className="claim-proof-mismatch">Mismatch: not the official domain of {report.claimProof.mismatchedBrands.join(', ')}.</li>}
+                    {report.claimProof.proofState === 'UNVERIFIABLE' && <li className="claim-proof-unverifiable">UNVERIFIABLE: the short link destination could not be checked. That does not prove it is fake or genuine.</li>}
                     {report.claimProof.matchedBrands.length > 0 && <li className="claim-proof-matched">Domain matches {report.claimProof.matchedBrands.join(', ')} in our registry.</li>}
+                    {report.claimProof.payeeCheck?.investmentCollection && (
+                      <li className={report.claimProof.payeeCheck.state === 'NON_VALIDATED' ? 'claim-proof-mismatch' : 'claim-proof-matched'}>
+                        Payee check: {report.claimProof.payeeCheck.state === 'NON_VALIDATED'
+                          ? `investment money asked to ${report.claimProof.payeeCheck.nonValidatedUpiIds.join(', ')} — not a SEBI @valid handle.`
+                          : `${report.claimProof.payeeCheck.validatedUpiIds.join(', ')} is a SEBI @valid handle.`}
+                      </li>
+                    )}
                   </ul>
                 </div>
               </div>

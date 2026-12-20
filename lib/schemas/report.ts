@@ -87,11 +87,25 @@ export const claimProofSchema = z.object({
   submittedDomains: z.array(z.string()),
   proofDomains: z.array(z.string()).optional(),
   nonOfficialDomains: z.array(z.string()).optional(),
+  // Optional so reports saved before three-state proof still parse.
+  proofState: z.enum(['MATCH', 'MISMATCH', 'UNVERIFIABLE', 'NONE']).optional(),
+  unverifiableDomains: z.array(z.string()).optional(),
   finalDomain: z.string().nullable(),
   redirectDomains: z.array(z.string()),
   finalDomainChecked: z.boolean(),
   matchedBrands: z.array(z.string()),
   mismatchedBrands: z.array(z.string()),
+  // Optional so reports saved before the @valid payee check still parse.
+  payeeCheck: z
+    .object({
+      state: z.enum(['VALIDATED', 'NON_VALIDATED', 'NOT_APPLICABLE']),
+      upiIds: z.array(z.string()),
+      validatedUpiIds: z.array(z.string()),
+      nonValidatedUpiIds: z.array(z.string()),
+      investmentCollection: z.boolean(),
+      note: z.string().min(1),
+    })
+    .optional(),
   dangerActions: z.array(z.object({ action: z.string().min(1), why: z.string().min(1), excerpt: z.string() })),
   explanation: z.string().min(1),
 });
