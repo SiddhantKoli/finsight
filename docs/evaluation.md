@@ -5,8 +5,8 @@ run with `npx vitest run lib/analysis/evaluation.test.ts`.
 
 ## Setup
 
-112 hand-written synthetic messages: 56 scams modelled on common Indian
-WhatsApp/SMS patterns and 56 safe hard negatives (genuine-style bank and
+128 hand-written synthetic messages: 64 scams modelled on common Indian
+WhatsApp/SMS patterns and 64 safe hard negatives (genuine-style bank and
 government messages, "never share your OTP" warnings, official-domain
 links, money-received notices). No real user messages are included.
 
@@ -27,11 +27,11 @@ evaluation; no live Gemini calls were made for these numbers.
 
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| message-only | 39 | 0 | 56 | 17 | 84.8% | 100.0% | 69.6% | 82.1% |
-| link-only | 32 | 0 | 56 | 24 | 78.6% | 100.0% | 57.1% | 72.7% |
-| claim-vs-proof | 54 | 0 | 56 | 2 | 98.2% | 100.0% | 96.4% | 98.2% |
+| message-only | 43 | 0 | 64 | 21 | 83.6% | 100.0% | 67.2% | 80.4% |
+| link-only | 40 | 0 | 64 | 24 | 81.3% | 100.0% | 62.5% | 76.9% |
+| claim-vs-proof | 62 | 0 | 64 | 2 | 98.4% | 100.0% | 96.9% | 98.4% |
 
-Combining both signals raises recall from 69.6% to 96.4% because
+Combining both signals raises recall from 67.2% to 96.9% because
 mismatch-only scams (fake domain, no danger request) and danger-only
 scams (OTP/UPI/APK request, no claimed brand) are each invisible to
 one of the single-signal modes.
@@ -361,3 +361,38 @@ guardrails) found 10 false alarms, all fixed with guardrails:
   previous hour's HTTP 429 did not recur. Cumulative overnight Gemini
   requests: **27 of the 350 cap**. Same caveats as before: synthetic,
   author-written, batched classification.
+
+## Overnight loop, sixth hour (20 December 2026, ~05:31 IST)
+
+Precision probes of 141 new messages (59 + 82; genuine salary/refund/
+bill/travel/government/courier alerts, shortlinks, sub-brand domains,
+market wording, plus scam guardrails) found 13 false alarms, all fixed:
+
+- **Official shortlinks:** `rzp.io` (Razorpay payment links), `amzn.to`
+  (Amazon) and `fkrt.it` (Flipkart) are now official domains, including
+  bare in SMS text (`.to` / `.it` added to bare-domain TLDs). Lookalikes
+  (`rzp-pay.xyz`, `amzn-verify.xyz`) still mismatch.
+- **Mutual-fund / insurance sub-brands:** `sbimf.com`, `hdfcfund.com`,
+  `hdfcergo.com`, `icicipruamc.com`, `icicilombard.com`, `kotakmf.com`
+  joined their parent brands, so genuine SIP/statement/claim messages
+  no longer mismatch.
+- **Everyday service brands registered** (PayU, BillDesk, CCAvenue,
+  Zepto, BigBasket, Urban Company, Practo, redBus, OYO, Goibibo,
+  Cleartrip, Yatra, EaseMyTrip, Tata Power, Star Health, Max Life,
+  Tata AIA, Bajaj Allianz): genuine alerts stay clean and impersonation
+  of them now mismatches instead of being invisible.
+- **Wording scorer:** "returns are not guaranteed" disclosures and
+  "fixed income" (the asset class) no longer score as assured returns;
+  market reporting ("Bank Nifty closed higher", multibagger stories,
+  stock-tip columns with a not-investment-advice disclaimer) no longer
+  scores as unregistered advice. Solicitation or an un-negated promise
+  cancels both courtesies.
+- Probes after fixes: **0 false positives, 0 false negatives** on all
+  141 messages. Internal set grown 112 → 128 messages (64/64):
+  claim-vs-proof 98.4% accuracy, **100.0% precision, 0 false
+  positives**, 96.9% recall (table at top).
+- **Live Gemini:** one batched request with 20 of the hardest probe
+  cases (shortlinks, sub-brands, disclosures, market news vs their scam
+  twins): 10 TP / 0 FP / 10 TN / 0 FN — 100% precision and recall.
+  Cumulative overnight Gemini requests: **28 of the 350 cap**. Same
+  caveats as before: synthetic, author-written, batched classification.
