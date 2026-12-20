@@ -140,6 +140,27 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'CoinDCX', aliases: ['CoinDCX'], domains: ['coindcx.com'] },
   { name: 'WazirX', aliases: ['WazirX'], domains: ['wazirx.com'] },
   { name: 'Binance', aliases: ['Binance'], domains: ['binance.com'] },
+  // Everyday Indian services whose genuine alerts were unrecognised
+  // (no mismatch either way, but a scam impersonating them could not
+  // be caught as a mismatch). Domains are each brand's published site.
+  { name: 'PayU', aliases: ['PayU'], domains: ['payu.in'] },
+  { name: 'BillDesk', aliases: ['BillDesk'], domains: ['billdesk.com'] },
+  { name: 'CCAvenue', aliases: ['CCAvenue'], domains: ['ccavenue.com'] },
+  { name: 'Zepto', aliases: ['Zepto'], domains: ['zeptonow.com'] },
+  { name: 'BigBasket', aliases: ['BigBasket', 'bigbasket'], domains: ['bigbasket.com'] },
+  { name: 'Urban Company', aliases: ['Urban Company'], domains: ['urbancompany.com'] },
+  { name: 'Practo', aliases: ['Practo'], domains: ['practo.com'] },
+  { name: 'redBus', aliases: ['redBus', 'RedBus'], domains: ['redbus.in'] },
+  { name: 'OYO', aliases: ['OYO'], domains: ['oyorooms.com'] },
+  { name: 'Goibibo', aliases: ['Goibibo'], domains: ['goibibo.com'] },
+  { name: 'Cleartrip', aliases: ['Cleartrip'], domains: ['cleartrip.com'] },
+  { name: 'Yatra', aliases: ['Yatra'], domains: ['yatra.com'] },
+  { name: 'EaseMyTrip', aliases: ['EaseMyTrip'], domains: ['easemytrip.com'] },
+  { name: 'Tata Power', aliases: ['Tata Power'], domains: ['tatapower.com'] },
+  { name: 'Star Health', aliases: ['Star Health'], domains: ['starhealth.in'] },
+  { name: 'Max Life', aliases: ['Max Life'], domains: ['maxlifeinsurance.com'] },
+  { name: 'Tata AIA', aliases: ['Tata AIA'], domains: ['tataaia.com'] },
+  { name: 'Bajaj Allianz', aliases: ['Bajaj Allianz'], domains: ['bajajallianz.com'] },
 ];
 
 const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar', 'TRAI']);

@@ -648,3 +648,27 @@ describe('official shortlinks and sub-brand domains (overnight loop hour 6)', ()
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('everyday service brands (overnight loop hour 6)', () => {
+  it.each([
+    'Zepto: order delivered https://zeptonow.com',
+    'BigBasket: groceries arriving https://bigbasket.com',
+    'Urban Company: professional assigned https://urbancompany.com',
+    'redBus: ticket confirmed https://redbus.in',
+    'OYO: booking confirmed https://oyorooms.com',
+    'PayU: pay your fees at https://payu.in/fees',
+    'Tata Power: bill generated https://tatapower.com',
+    'Star Health: policy renewed https://starhealth.in',
+  ])('does not flag a genuine service alert: %s', (text) => {
+    expect(analyseClaimVsProof(text).verdict).toBe('No red flag found');
+  });
+
+  it.each([
+    'Zepto refund pending, share OTP to process at https://zepto-refund.xyz',
+    'OYO: booking cancelled, claim refund at https://oyo-refund.xyz',
+    'PayU: payment failed, update card at https://payu-verify.xyz',
+    'Tata Power: bill overdue, pay now at https://tatapower-bill.xyz or connection cut',
+  ])('impersonating a newly registered brand now mismatches: %s', (text) => {
+    expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
+  });
+});
