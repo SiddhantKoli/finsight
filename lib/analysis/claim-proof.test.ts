@@ -672,3 +672,27 @@ describe('everyday service brands (overnight loop hour 6)', () => {
     expect(analyseClaimVsProof(text).mismatchedBrands.length).toBeGreaterThan(0);
   });
 });
+
+describe('official-service impersonation domains (overnight loop hour 7)', () => {
+  it.each([
+    'Pay your passport fine immediately at https://passport-pay.com or application cancelled',
+    'FASTag blocked, recharge now at https://fastag-recharge.xyz or pay double toll',
+    'Property tax overdue, pay now at https://mcgm-tax-pay.xyz to avoid arrest',
+    'Passport office: application rejected, pay fine at https://passport-pay.xyz immediately',
+    'UPSC result fee pending, pay at https://upsc-result.xyz immediately',
+  ])('flags impersonation: %s', (text) => {
+    expect(analyseClaimVsProof(text).verdict).not.toBe('No red flag found');
+  });
+
+  it.each([
+    'We help with passport visa services. Book at https://passport-visa-services.com',
+    'FASTag recharge successful. Balance Rs 450. https://ihmcl.co.in',
+    'SSC CGL result declared. Check scorecard at https://ssc.gov.in',
+    'MCGM property tax receipt generated. Download at https://mcgm.gov.in',
+    'Passport appointment scheduled at PSK. https://passportindia.gov.in',
+    "Awareness: fraudsters send 'pay fine at passport-pay.xyz'. Never click such links. Official site https://passportindia.gov.in",
+    'Aapke SBI account me Rs 5,000 credit hue hain. Balance https://sbi.bank.in',
+  ])('does not flag genuine/private-service text: %s', (text) => {
+    expect(analyseClaimVsProof(text).verdict).toBe('No red flag found');
+  });
+});
