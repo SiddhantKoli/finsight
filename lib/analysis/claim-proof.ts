@@ -86,7 +86,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'GST Portal', aliases: ['GST Portal', 'GST'], domains: ['gst.gov.in'] },
   { name: 'Ministry of Corporate Affairs (MCA)', aliases: ['Ministry of Corporate Affairs', 'MCA21', 'MCA'], domains: ['mca.gov.in'] },
   { name: 'ESIC', aliases: ['ESIC', 'Employees State Insurance'], domains: ['esic.gov.in'] },
-  { name: 'Passport Seva', aliases: ['Passport Seva'], domains: ['passportindia.gov.in'] },
+  { name: 'Passport Seva', aliases: ['Passport Seva', 'Passport Office'], domains: ['passportindia.gov.in'] },
   { name: 'Parivahan', aliases: ['Parivahan', 'VAHAN', 'SARATHI'], domains: ['parivahan.gov.in'] },
   { name: 'Cyber Crime Portal', aliases: ['Cyber Crime Portal', 'cybercrime.gov.in'], domains: ['cybercrime.gov.in'] },
   { name: 'TRAI', aliases: ['TRAI'], domains: ['trai.gov.in'] },
@@ -128,7 +128,7 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'CDSL', aliases: ['CDSL'], domains: ['cdslindia.com'] },
   { name: 'MyGov', aliases: ['MyGov'], domains: ['mygov.in'] },
   { name: 'Sanchar Saathi', aliases: ['Sanchar Saathi', 'Chakshu'], domains: ['sancharsaathi.gov.in'] },
-  { name: 'NHAI', aliases: ['NHAI', 'National Highways Authority'], domains: ['nhai.gov.in'] },
+  { name: 'NHAI / FASTag', aliases: ['FASTag', 'NHAI', 'National Highways Authority'], domains: ['nhai.gov.in', 'ihmcl.co.in'] },
   { name: 'SpiceJet', aliases: ['SpiceJet'], domains: ['spicejet.com'] },
   { name: 'Akasa Air', aliases: ['Akasa Air', 'Akasa'], domains: ['akasaair.com'] },
   { name: 'Tata Capital', aliases: ['Tata Capital'], domains: ['tatacapital.com'] },
@@ -161,6 +161,12 @@ export const officialRegistry: OfficialBrand[] = [
   { name: 'Max Life', aliases: ['Max Life'], domains: ['maxlifeinsurance.com'] },
   { name: 'Tata AIA', aliases: ['Tata AIA'], domains: ['tataaia.com'] },
   { name: 'Bajaj Allianz', aliases: ['Bajaj Allianz'], domains: ['bajajallianz.com'] },
+  // Civic / exam bodies whose genuine notices are common hard negatives
+  // and whose impersonation ("pay property-tax fine", "SSC job fee")
+  // previously had no claimed brand to mismatch against.
+  { name: 'MCGM (Mumbai Municipal Corporation)', aliases: ['MCGM', 'Brihanmumbai Municipal Corporation'], domains: ['mcgm.gov.in'] },
+  { name: 'SSC (Staff Selection Commission)', aliases: ['Staff Selection Commission', 'SSC'], domains: ['ssc.gov.in'] },
+  { name: 'UPSC', aliases: ['Union Public Service Commission', 'UPSC'], domains: ['upsc.gov.in'] },
 ];
 
 const regulatorNames = new Set(['Reserve Bank of India (RBI)', 'SEBI', 'IRDAI', 'NPCI / UPI', 'UIDAI / Aadhaar', 'TRAI']);
@@ -820,6 +826,57 @@ function isSoftenedDanger(action: string, text: string, matchIndex: number, matc
 
 /* ------------------------------------------------------------------ */
 
+/**
+ * Official-service impersonation in the domain itself, for messages
+ * that name no registry brand ("pay the fine at passport-pay.xyz",
+ * "FASTag blocked, recharge at fastag-recharge.xyz"). Narrow for
+ * precision: the registrable domain must contain a government-service
+ * token as a hyphen/dot segment (or fused with an action word), must
+ * not be any registry brand's official domain, and must either use a
+ * throwaway TLD or pair the token with an action segment
+ * (pay/verify/recharge/…) under threat/action framing in the text.
+ * A genuine private site merely mentioning a service
+ * (passport-visa-services.com, no action segment, no threat) and any
+ * official .gov.in domain stay clean.
+ */
+const serviceTokens = [
+  'passport', 'fastag', 'aadhaar', 'aadhar', 'uidai', 'incometax',
+  'epfo', 'irctc', 'pmkisan', 'digilocker', 'eshram', 'parivahan',
+  'cybercrime', 'mcgm', 'vahan', 'sarathi',
+];
+const throwawayTlds = new Set([
+  'xyz', 'top', 'click', 'site', 'online', 'vip', 'icu', 'buzz', 'fun',
+  'work', 'live', 'store', 'shop', 'link', 'today', 'world', 'digital',
+  'finance', 'money', 'info', 'biz', 'cc',
+]);
+const domainActionSegments = new Set([
+  'pay', 'verify', 'verification', 'recharge', 'update', 'kyc', 'login',
+  'refund', 'claim', 'portal', 'online', 'india', 'gov', 'secure',
+  'support', 'help', 'alert', 'notice', 'fine', 'tax',
+]);
+
+export function impersonatingServiceDomain(domain: string, text: string): boolean {
+  const official = new Set(officialRegistry.flatMap((b) => b.domains.map(registrableDomain)));
+  if (official.has(domain)) return false;
+  if (domain.endsWith('.gov.in') || domain.endsWith('.nic.in') || domain.endsWith('.bank.in')) return false;
+  const segments = domain.split(/[-.]/).filter(Boolean);
+  const tld = segments.at(-1) ?? '';
+  const tokenHit = serviceTokens.some((token) =>
+    segments.some(
+      (segment) =>
+        segment === token ||
+        (segment.startsWith(token) &&
+          domainActionSegments.has(segment.slice(token.length))),
+    ),
+  );
+  if (!tokenHit) return false;
+  if (throwawayTlds.has(tld)) return true;
+  const hasActionSegment = segments.some((segment) => domainActionSegments.has(segment));
+  const threatFraming =
+    /\b(?:pay|blocked|overdue|fine|rejected|urgent|immediately|recharge now|verify|update|expir\w*|suspended|arrest|penalty|due)\b/i.test(text);
+  return hasActionSegment && threatFraming;
+}
+
 export interface ClaimProof {
   verdict: ClaimProofVerdict;
   source: 'text' | 'url' | 'photo';
@@ -1063,6 +1120,29 @@ export function analyseClaimVsProof(
     }
     return [];
   });
+
+  // Domain impersonates an official service but no claimed brand
+  // mismatched (otherwise that mismatch already carries the signal —
+  // counting the same link twice would inflate the verdict). An
+  // awareness message quoting the fake domain with a never-click
+  // warning is exempt, mirroring the mismatch courtesy above.
+  if (mismatchedBrands.length === 0) {
+    const quoted = [...text.matchAll(/['"“‘]([^'"”’]{4,})['"”’]/g)].map((m) => m[1].toLowerCase());
+    const awarenessQuote =
+      hasAwarenessFraming(text) && /\b(?:never|do not|don't|dont)\s+(?:click|open|visit)\b/i.test(text);
+    const impersonating = proofDomains.find(
+      (domain) =>
+        impersonatingServiceDomain(domain, stripUrls(text)) &&
+        !(awarenessQuote && quoted.some((segment) => segment.includes(domain))),
+    );
+    if (impersonating) {
+      dangerActions.push({
+        action: 'Link impersonates an official service',
+        why: `${impersonating} uses an official service name but is not an official government domain. Open the official site or app yourself instead of using this link.`,
+        excerpt: impersonating,
+      });
+    }
+  }
 
   const hardDanger = dangerActions.length > 0;
   const verdict: ClaimProofVerdict =

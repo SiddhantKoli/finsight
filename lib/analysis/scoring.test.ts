@@ -223,4 +223,18 @@ describe('negated guarantees and market news (overnight loop hour 6)', () => {
       expect(category(text, 'Regulatory Licensing & Registration')).toBe('fail');
     }
   });
+
+  it('does not flag a regulator warning about guaranteed-return claims', () => {
+    for (const text of [
+      'SEBI advisory: guaranteed returns claims are illegal. Verify advisers at https://sebi.gov.in',
+      'RBI caution: promises of guaranteed profit are a red flag. Report at https://rbi.org.in',
+    ]) {
+      expect(category(text, 'Assured Returns Prohibition')).toBe('pass');
+      expect(scoreOf(text).score.riskScore).toBeLessThan(20);
+    }
+  });
+
+  it('a promise next to the warning still flags', () => {
+    expect(category('Guaranteed returns claims are illegal, but our scheme gives guaranteed returns. Join now.', 'Assured Returns Prohibition')).toBe('fail');
+  });
 });

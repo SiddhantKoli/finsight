@@ -5,8 +5,8 @@ run with `npx vitest run lib/analysis/evaluation.test.ts`.
 
 ## Setup
 
-128 hand-written synthetic messages: 64 scams modelled on common Indian
-WhatsApp/SMS patterns and 64 safe hard negatives (genuine-style bank and
+144 hand-written synthetic messages: 72 scams modelled on common Indian
+WhatsApp/SMS patterns and 72 safe hard negatives (genuine-style bank and
 government messages, "never share your OTP" warnings, official-domain
 links, money-received notices). No real user messages are included.
 
@@ -27,18 +27,18 @@ evaluation; no live Gemini calls were made for these numbers.
 
 | Mode | TP | FP | TN | FN | Accuracy | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| message-only | 43 | 0 | 64 | 21 | 83.6% | 100.0% | 67.2% | 80.4% |
-| link-only | 40 | 0 | 64 | 24 | 81.3% | 100.0% | 62.5% | 76.9% |
-| claim-vs-proof | 62 | 0 | 64 | 2 | 98.4% | 100.0% | 96.9% | 98.4% |
+| message-only | 47 | 0 | 72 | 25 | 82.6% | 100.0% | 65.3% | 79.0% |
+| link-only | 44 | 0 | 72 | 28 | 80.6% | 100.0% | 61.1% | 75.9% |
+| claim-vs-proof | 69 | 0 | 72 | 3 | 97.9% | 100.0% | 95.8% | 97.9% |
 
-Combining both signals raises recall from 67.2% to 96.9% because
+Combining both signals raises recall from 65.3% to 95.8% because
 mismatch-only scams (fake domain, no danger request) and danger-only
 scams (OTP/UPI/APK request, no claimed brand) are each invisible to
 one of the single-signal modes.
 
 ## Errors, honestly
 
-- **False negatives (2):** investment/job scams with no claimed
+- **False negatives (3):** investment/job scams with no claimed
   registry brand, no link mismatch and no danger action (for example
   "guaranteed 30% monthly returns"). The claim-vs-proof check cannot
   see these; the app's regulatory wording score and Gemini analysis
@@ -396,3 +396,41 @@ market wording, plus scam guardrails) found 13 false alarms, all fixed:
   twins): 10 TP / 0 FP / 10 TN / 0 FN — 100% precision and recall.
   Cumulative overnight Gemini requests: **28 of the 350 cap**. Same
   caveats as before: synthetic, author-written, batched classification.
+
+## Overnight loop, seventh hour (20 December 2026, ~06:31 IST)
+
+Precision probes of 73 new messages (Hinglish genuine alerts, .bank.in
+variants, exam/job/college notices, co-branded cards, civic services,
+plus scam counterparts) found 1 false alarm and 3 missed scams, all
+fixed:
+
+- **Regulator-warning wording:** "SEBI advisory: guaranteed returns
+  claims are illegal" scored 45/100 as if it promised returns. The
+  warning clause is now stripped before guaranteed-returns matching;
+  a real promise next to the warning still flags.
+- **Official-service impersonation domains:** "pay fine at
+  passport-pay.xyz", "FASTag blocked, recharge at
+  fastag-recharge.xyz" and "property tax overdue at
+  mcgm-tax-pay.xyz" named no registry brand, so nothing mismatched.
+  A narrow detector now flags a registrable domain carrying a
+  government-service token (passport/fastag/aadhaar/irctc/…) on a
+  throwaway TLD, or with an action segment (pay/verify/recharge)
+  under threat framing. Official .gov.in/.bank.in domains, registry
+  domains, genuine private service sites
+  (passport-visa-services.com) and awareness messages quoting the
+  fake domain with a never-click warning stay clean. The signal is
+  not double-counted when a claimed brand already mismatches.
+- **Registry:** FASTag (under NHAI, incl. ihmcl.co.in), Passport
+  Office, MCGM, SSC and UPSC registered, so genuine exam/civic
+  notices stay clean and impersonating them mismatches.
+- Probes after fixes: **0 false positives, 0 false negatives** on all
+  73 messages. Internal set grown 128 → 144 messages (72/72):
+  claim-vs-proof 97.9% accuracy, **100.0% precision, 0 false
+  positives**, 95.8% recall (table at top; the extra false negative
+  is an internship training-fee case the wording scorer catches).
+- **Live Gemini:** one batched request with 20 of the hardest probe
+  cases (Hinglish genuine, regulator advisory, impersonation domains
+  vs their genuine twins): 10 TP / 0 FP / 10 TN / 0 FN — 100%
+  precision and recall. Cumulative overnight Gemini requests:
+  **29 of the 350 cap**. Same caveats as before: synthetic,
+  author-written, batched classification.

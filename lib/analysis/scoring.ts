@@ -51,6 +51,19 @@ export function calculateScoreAndViolations(
   const guaranteeText = textLower
     .replace(/\b(?:returns?|income|profit|interest)\s+(?:is|are)\s+not\s+(?:guaranteed|assured)\b/g, ' ')
     .replace(/\b(?:not|never|no)\s+(?:guaranteed|assured|guarantee)\b/g, ' ')
+    // A regulator/news warning *about* guaranteed-return claims
+    // ("SEBI advisory: guaranteed returns claims are illegal",
+    // "promises of guaranteed profit are a red flag") describes the
+    // scam, it does not promise anything. Strip that clause; a
+    // separate un-negated promise elsewhere still matches below.
+    .replace(
+      /\b(?:guaranteed|assured)\s+(?:returns?|profit|income)\b[^.!?]{0,50}\b(?:illegal|fraud|scam|prohibited|banned|red flag|warning|advisory|not allowed)\b/g,
+      ' ',
+    )
+    .replace(
+      /\b(?:advisory|warning|caution|beware|alert)\b[^.!?]{0,60}\b(?:guaranteed|assured)\s+(?:returns?|profit|income)\b/g,
+      ' ',
+    )
     // "Fixed income" is an asset class (bond funds), not a promise.
     .replace(/\bfixed[ -]income\b/g, ' ');
   const hasGuaranteed =
